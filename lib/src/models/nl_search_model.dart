@@ -20,6 +20,14 @@ class NLSearchModelBase {
   final int? maxOutputTokens;
   final String? accountId;
 
+  /// Endpoint URL of the Azure OpenAI deployment. Required for `azure/`
+  /// models.
+  final String? url;
+
+  /// GCP service account credentials for Vertex AI, used instead of
+  /// [accessToken], [refreshToken], [clientId] and [clientSecret].
+  final GcpServiceAccount? serviceAccount;
+
   NLSearchModelBase({
     required this.modelName,
     this.apiKey,
@@ -39,6 +47,8 @@ class NLSearchModelBase {
     this.region,
     this.maxOutputTokens,
     this.accountId,
+    this.url,
+    this.serviceAccount,
   });
 
   Map<String, dynamic> toJson() => {
@@ -60,6 +70,8 @@ class NLSearchModelBase {
         if (region != null) 'region': region,
         if (maxOutputTokens != null) 'max_output_tokens': maxOutputTokens,
         if (accountId != null) 'account_id': accountId,
+        if (url != null) 'url': url,
+        if (serviceAccount != null) 'service_account': serviceAccount!.toJson(),
       };
 
   static NLSearchModelBase fromJson(Map<String, dynamic> json) =>
@@ -82,6 +94,11 @@ class NLSearchModelBase {
         region: json['region'] as String?,
         maxOutputTokens: json['max_output_tokens'] as int?,
         accountId: json['account_id'] as String?,
+        url: json['url'] as String?,
+        serviceAccount: json['service_account'] == null
+            ? null
+            : GcpServiceAccount.fromJson(
+                json['service_account'] as Map<String, dynamic>),
       );
 }
 
@@ -108,6 +125,8 @@ class NLSearchModelCreateSchema extends NLSearchModelBase {
     super.region,
     super.maxOutputTokens,
     super.accountId,
+    super.url,
+    super.serviceAccount,
   });
 
   factory NLSearchModelCreateSchema.fromJson(Map<String, dynamic> json) =>
@@ -131,6 +150,11 @@ class NLSearchModelCreateSchema extends NLSearchModelBase {
         region: json['region'] as String?,
         maxOutputTokens: json['max_output_tokens'] as int?,
         accountId: json['account_id'] as String?,
+        url: json['url'] as String?,
+        serviceAccount: json['service_account'] == null
+            ? null
+            : GcpServiceAccount.fromJson(
+                json['service_account'] as Map<String, dynamic>),
       );
 
   @override
@@ -163,6 +187,8 @@ class NLSearchModelSchema extends NLSearchModelBase {
     super.region,
     super.maxOutputTokens,
     super.accountId,
+    super.url,
+    super.serviceAccount,
   });
 
   factory NLSearchModelSchema.fromJson(Map<String, dynamic> json) =>
@@ -186,6 +212,11 @@ class NLSearchModelSchema extends NLSearchModelBase {
         region: json['region'] as String?,
         maxOutputTokens: json['max_output_tokens'] as int?,
         accountId: json['account_id'] as String?,
+        url: json['url'] as String?,
+        serviceAccount: json['service_account'] == null
+            ? null
+            : GcpServiceAccount.fromJson(
+                json['service_account'] as Map<String, dynamic>),
       );
 }
 
@@ -209,6 +240,8 @@ class NLSearchModelUpdateSchema extends NLSearchModelBase {
     super.region,
     super.maxOutputTokens,
     super.accountId,
+    super.url,
+    super.serviceAccount,
   });
 
   factory NLSearchModelUpdateSchema.fromJson(Map<String, dynamic> json) =>
@@ -231,6 +264,11 @@ class NLSearchModelUpdateSchema extends NLSearchModelBase {
         region: json['region'] as String?,
         maxOutputTokens: json['max_output_tokens'] as int?,
         accountId: json['account_id'] as String?,
+        url: json['url'] as String?,
+        serviceAccount: json['service_account'] == null
+            ? null
+            : GcpServiceAccount.fromJson(
+                json['service_account'] as Map<String, dynamic>),
       );
 }
 

@@ -45,9 +45,8 @@ request_missing:
   createCollection:
     - fields[].drop
   upsertCurationSet: [description]
-  createNLSearchModel: [service_account, url]
   # `id` travels in the path on update.
-  updateNLSearchModel: [id, service_account, url]
+  updateNLSearchModel: [id]
   # The model sends the event type as `type`. The server infers it from the
   # rule when it is absent, so events still work.
   createAnalyticsEvent: [event_type]
@@ -64,7 +63,6 @@ model_reads:
   SynonymSetCreateSchema/SynonymSetSchema: [name]
   CurationSetSchema/CurationSetSchema: [description]
   CurationSetsListEntrySchema/CurationSetSchema: [description]
-  NLSearchModelSchema/NLSearchModelSchema: [service_account, url]
 
 unread_responses:
   # Creating several rules returns, for each one, the rule or {"error": ...}.
