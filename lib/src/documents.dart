@@ -73,7 +73,7 @@ class Documents {
 
   /// Deletes all the documents the match the [queryParameters].
   Future<Map<String, dynamic>> delete(
-      Map<String, String> queryParameters) async {
+      Map<String, dynamic> queryParameters) async {
     return await _apicall.delete(_endPoint, queryParams: queryParameters);
   }
 

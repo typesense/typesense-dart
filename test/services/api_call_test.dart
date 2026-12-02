@@ -221,6 +221,19 @@ void main() {
           ).toString(),
           equals(
               'http://$host:$nearestServerPort$pathToService/endpoint?truncate=true&batch_size=100&q=x'));
+      expect(
+          ApiCall(config, nodePool, requestCache).getRequestUri(
+            NearestNode,
+            '/endpoint',
+            queryParams: {
+              'query_by': ['title', 'description'],
+              'query_by_weights': [2, 1],
+            },
+          ).queryParameters,
+          equals({
+            'query_by': 'title,description',
+            'query_by_weights': '2,1',
+          }));
     });
   });
 

@@ -51,10 +51,8 @@ final Map<Op, Call> calls = {
   },
   Op.updateDocuments: (c, q, b) =>
       c.collection('collectionName').documents.updateByFilter(b, q),
-  Op.deleteDocuments: (c, q, b) => c
-      .collection('collectionName')
-      .documents
-      .delete(q.map((key, value) => MapEntry(key, '$value'))),
+  Op.deleteDocuments: (c, q, b) =>
+      c.collection('collectionName').documents.delete(q),
   Op.searchCollection: (c, q, b) =>
       c.collection('collectionName').documents.search(q),
   Op.exportDocuments: (c, q, b) =>
@@ -74,8 +72,7 @@ final Map<Op, Call> calls = {
       .collection('collectionName')
       .document('documentId')
       .delete(ignoreNotFound: q['ignore_not_found'] as bool),
-  Op.multiSearch: (c, q, b) => c.multiSearch
-      .perform(b, queryParams: q.map((key, value) => MapEntry(key, '$value'))),
+  Op.multiSearch: (c, q, b) => c.multiSearch.perform(b, queryParams: q),
 
   // Synonym sets
   Op.retrieveSynonymSets: (c, q, b) => c.synonymSets.retrieve(),

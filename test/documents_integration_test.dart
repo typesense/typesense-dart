@@ -174,4 +174,25 @@ void main() {
     expect(
         await client.collection('${collectionName}_missing').exists(), isFalse);
   });
+
+  test('search() sends list parameters as comma-separated values', () async {
+    final results = await client.collection(collectionName).documents.search({
+      'q': 'Stark',
+      'query_by': ['company_name'],
+      'include_fields': ['id', 'company_name'],
+    });
+
+    expect(results['found'], equals(1));
+    expect(results['hits'][0]['document'],
+        equals({'id': '1', 'company_name': 'Stark Industries'}));
+  });
+
+  test('delete() accepts non-string parameters', () async {
+    final results = await client
+        .collection(collectionName)
+        .documents
+        .delete({'filter_by': 'num_employees:>1000', 'batch_size': 10});
+
+    expect(results['num_deleted'], equals(2));
+  });
 }
