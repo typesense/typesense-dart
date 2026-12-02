@@ -1,3 +1,15 @@
+# 0.6.1
+
+* Added `embed`, `vecDist`, `hnswParams`, `asyncReference` and `cascadeDelete` to `Field`, and `voiceQueryModel` to `Schema`. These keys are no longer dropped when a schema is read.
+* Added `url` and `serviceAccount` to natural language search models.
+* Added optional parameters: `excludeFields`, `limit` and `offset` on `collections.retrieve()`, `compactStore` on `collection().delete()`, `includeFields` and `excludeFields` on `document().retrieve()`, and `ignoreNotFound` on `document().delete()`.
+* Added `operations.getSchemaChanges()`, `operations.clearCache()` and `operations.compactDb()`.
+* Added `documents.emplace()` and `collection().exists()`.
+* Fixed list query params being sent as repeated keys. They are now joined with commas, so `query_by: ['title', 'description']` works.
+* `documents.delete()` and `multiSearch.perform()` now accept `Map<String, dynamic>` query params.
+* Fixed web builds: the client no longer imports `dart:io`.
+* Deprecated `Collection.overrides`, `override()`, `synonyms` and `synonym()`. Typesense Server v30 removed these endpoints. Use `Client.curationSets` and `Client.synonymSets`.
+
 # 0.6.0
 
 * Added support for Synonym Sets (v30.0+)
