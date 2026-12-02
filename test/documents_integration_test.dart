@@ -149,4 +149,29 @@ void main() {
     await expectLater(
         client.collection(name).retrieve(), throwsA(isA<ObjectNotFound>()));
   });
+
+  test('emplace() creates a new document and updates an existing one',
+      () async {
+    final documents = client.collection(collectionName).documents;
+
+    await documents
+        .emplace({'id': '4', 'company_name': 'Initech', 'num_employees': 80});
+    await documents.emplace({'id': '1', 'num_employees': 6000});
+
+    expect(await client.collection(collectionName).document('4').retrieve(),
+        equals({'id': '4', 'company_name': 'Initech', 'num_employees': 80}));
+    expect(
+        await client.collection(collectionName).document('1').retrieve(),
+        equals({
+          'id': '1',
+          'company_name': 'Stark Industries',
+          'num_employees': 6000,
+        }));
+  });
+
+  test('collection().exists() reports whether the collection exists', () async {
+    expect(await client.collection(collectionName).exists(), isTrue);
+    expect(
+        await client.collection('${collectionName}_missing').exists(), isFalse);
+  });
 }

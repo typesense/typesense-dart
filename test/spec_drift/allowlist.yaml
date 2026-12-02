@@ -27,9 +27,6 @@
 
 query_params:
   createCollection: [copy_documents, src_name]
-  # create(), upsert() and update() each force their own action, so there is
-  # no way to send action=emplace.
-  indexDocument: [action]
 
 request_missing:
   # `drop` is sent on update, where it belongs.

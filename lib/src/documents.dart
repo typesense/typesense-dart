@@ -52,6 +52,15 @@ class Documents {
         queryParams: {...?options, "action": "update"});
   }
 
+  /// Emplaces a [document]: creates it when its id is new, and otherwise
+  /// updates it with the fields given, like [update].
+  Future<Map<String, dynamic>> emplace(Map<String, dynamic> document,
+      {Map<String, dynamic>? options}) async {
+    return await _apicall.post(_endPoint,
+        bodyParameters: document,
+        queryParams: {...?options, "action": "emplace"});
+  }
+
   /// Updates every document that matches the `filter_by` in [queryParameters]
   /// with the fields in [document].
   ///

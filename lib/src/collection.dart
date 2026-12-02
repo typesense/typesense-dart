@@ -1,5 +1,6 @@
 import 'dart:collection';
 
+import 'exceptions/exceptions.dart';
 import 'models/models.dart';
 import 'document.dart';
 import 'override.dart';
@@ -43,6 +44,16 @@ class Collection {
         bodyParameters: schema.toMap(),
       ),
     );
+  }
+
+  /// Whether the collection exists.
+  Future<bool> exists() async {
+    try {
+      await _apiCall.get(_endpointPath);
+      return true;
+    } on ObjectNotFound {
+      return false;
+    }
   }
 
   /// Deletes the specified collection.

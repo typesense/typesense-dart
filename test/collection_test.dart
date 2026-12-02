@@ -2,6 +2,7 @@ import 'package:test/test.dart';
 import 'package:mockito/mockito.dart';
 
 import 'package:typesense/src/collection.dart';
+import 'package:typesense/src/exceptions/exceptions.dart';
 import 'package:typesense/src/document.dart';
 import 'package:typesense/src/override.dart';
 import 'package:typesense/src/synonym.dart';
@@ -35,6 +36,22 @@ void main() {
       "default_sorting_field": "num_employees"
     };
 
+    test('exists() is true when the collection is found', () async {
+      when(mockApiCall.get('/collections/companies'))
+          .thenAnswer((realInvocation) => Future.value(schemaMap));
+      expect(await collection.exists(), isTrue);
+    });
+    test('exists() is false when the collection is not found', () async {
+      when(mockApiCall.get('/collections/companies'))
+          .thenThrow(ObjectNotFound('Not Found'));
+      expect(await collection.exists(), isFalse);
+    });
+    test('exists() rethrows other errors', () async {
+      when(mockApiCall.get('/collections/companies'))
+          .thenThrow(RequestUnauthorized('Forbidden'));
+      await expectLater(
+          collection.exists(), throwsA(isA<RequestUnauthorized>()));
+    });
     test('retrieve() calls ApiCall.get()', () async {
       when(
         mockApiCall.get(

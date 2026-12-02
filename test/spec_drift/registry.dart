@@ -39,8 +39,16 @@ final Map<Op, Call> calls = {
       .delete(compactStore: q['compact_store'] as bool),
 
   // Documents
-  Op.indexDocument: (c, q, b) =>
-      c.collection('collectionName').documents.create(b, options: q),
+  Op.indexDocument: (c, q, b) {
+    final documents = c.collection('collectionName').documents;
+    return switch (q['action']) {
+      'create' => documents.create(b, options: q),
+      'update' => documents.update(b, options: q),
+      'upsert' => documents.upsert(b, options: q),
+      'emplace' => documents.emplace(b, options: q),
+      final action => throw ArgumentError('No call for action=$action'),
+    };
+  },
   Op.updateDocuments: (c, q, b) =>
       c.collection('collectionName').documents.updateByFilter(b, q),
   Op.deleteDocuments: (c, q, b) => c
