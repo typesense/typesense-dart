@@ -1,6 +1,7 @@
 import 'collections.dart';
 import 'services/api_call.dart';
 
+@Deprecated('Removed in Typesense Server v30. Use Client.synonymSets.')
 class Synonyms {
   final String _collectionName;
   final ApiCall _apiCall;
