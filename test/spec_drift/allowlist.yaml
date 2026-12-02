@@ -25,11 +25,6 @@
 #   DartClass/SpecSchema.path    an inline object inside a schema, such as
 #                                AnalyticsRuleParams/AnalyticsRuleCreate.params
 
-operations:
-  getSchemaChanges:
-  clearCache:
-  compactDb:
-
 query_params:
   createCollection: [copy_documents, src_name]
   # create(), upsert() and update() each force their own action, so there is

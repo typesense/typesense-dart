@@ -138,6 +138,9 @@ final Map<Op, Call> calls = {
   Op.takeSnapshot: (c, q, b) =>
       c.operations.createSnapshot(q['snapshot_path'] as String),
   Op.vote: (c, q, b) => c.operations.initLeaderElection(),
+  Op.getSchemaChanges: (c, q, b) => c.operations.getSchemaChanges(),
+  Op.clearCache: (c, q, b) => c.operations.clearCache(),
+  Op.compactDb: (c, q, b) => c.operations.compactDb(),
   Op.toggleSlowRequestLog: (c, q, b) => c.operations.toggleSlowRequestLog(
       Duration(milliseconds: b['log-slow-requests-time-ms'] as int)),
 
@@ -306,6 +309,7 @@ final reads = [
       schema: SpecSchema.StopwordsSetsRetrieveAllSchema),
   Read(StemmingDictionarySchema.fromJson,
       schema: SpecSchema.StemmingDictionary),
+  Read(SchemaChangeStatus.fromJson, schema: SpecSchema.SchemaChangeStatus),
   Read(StemmingDictionariesRetrieveSchema.fromJson,
       response: Op.listStemmingDictionaries),
   // Nested objects their parent models copy before parsing.
@@ -338,7 +342,8 @@ const Set<Op> untypedResponses = {
   Op.getAliases, Op.upsertAlias, Op.getAlias, Op.deleteAlias,
   // Cluster
   Op.debug, Op.health, Op.retrieveMetrics, Op.retrieveAPIStats,
-  Op.takeSnapshot, Op.vote, Op.toggleSlowRequestLog,
+  Op.takeSnapshot, Op.vote, Op.toggleSlowRequestLog, Op.clearCache,
+  Op.compactDb,
   // Presets
   Op.retrieveAllPresets, Op.retrievePreset, Op.upsertPreset, Op.deletePreset,
 };

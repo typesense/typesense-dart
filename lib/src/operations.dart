@@ -1,3 +1,4 @@
+import 'models/models.dart';
 import 'services/api_call.dart';
 
 class Operations {
@@ -23,6 +24,30 @@ class Operations {
   /// leader, once this command succeeds.
   Future<Map<String, dynamic>> initLeaderElection() async {
     return await _apiCall.post('$resourcepath/vote');
+  }
+
+  /// Returns the progress of each collection schema change still running.
+  ///
+  /// The list is empty when no schema change is in progress.
+  Future<List<SchemaChangeStatus>> getSchemaChanges() async {
+    final response = await _apiCall.getList('$resourcepath/schema_changes');
+    return response
+        .map((item) =>
+            SchemaChangeStatus.fromJson(Map<String, dynamic>.from(item as Map)))
+        .toList();
+  }
+
+  /// Clears the cached responses of search requests sent with `use_cache`.
+  Future<Map<String, dynamic>> clearCache() async {
+    return await _apiCall.post('$resourcepath/cache/clear');
+  }
+
+  /// Compacts the on-disk database.
+  ///
+  /// This can reduce disk use and read latency after many writes. It does not
+  /// block the database, but is best run off-peak.
+  Future<Map<String, dynamic>> compactDb() async {
+    return await _apiCall.post('$resourcepath/db/compact');
   }
 
   /// Start logging the requests which take more than [threshold] duration to

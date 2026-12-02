@@ -156,6 +156,29 @@ class Schema extends BaseSchema {
   }
 }
 
+/// Progress of a schema change running on a collection.
+///
+/// The spec makes every field optional, so each may be null.
+class SchemaChangeStatus {
+  /// Name of the collection being changed.
+  final String? collection;
+
+  /// Number of documents validated so far.
+  final int? validatedDocs;
+
+  /// Number of documents altered so far.
+  final int? alteredDocs;
+
+  SchemaChangeStatus({this.collection, this.validatedDocs, this.alteredDocs});
+
+  factory SchemaChangeStatus.fromJson(Map<String, dynamic> json) =>
+      SchemaChangeStatus(
+        collection: json['collection'] as String?,
+        validatedDocs: json['validated_docs'] as int?,
+        alteredDocs: json['altered_docs'] as int?,
+      );
+}
+
 /// Model used to transcribe voice queries.
 class VoiceQueryModel {
   /// For example `ts/whisper/base.en`.
