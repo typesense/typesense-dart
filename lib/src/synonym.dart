@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'collections.dart';
 import 'synonyms.dart';
 import 'services/api_call.dart';
@@ -19,7 +17,9 @@ class Synonym {
       return;
     }
     _warnedDeprecated = true;
-    stderr.writeln(
+    // print, not stderr: dart:io would break web builds.
+    // ignore: avoid_print
+    print(
       "[typesense] 'Synonym' is deprecated on Typesense Server v30+. "
       "Use client.synonymSets instead.",
     );
