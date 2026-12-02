@@ -1,4 +1,5 @@
 import 'documents.dart';
+import 'exceptions/exceptions.dart';
 import 'collections.dart';
 import 'services/api_call.dart';
 
@@ -12,13 +13,33 @@ class Document {
         _apiCall = apiCall;
 
   /// Deletes a document.
-  Future<Map<String, dynamic>> delete() async {
-    return await _apiCall.delete(_endpointPath);
+  ///
+  /// With [ignoreNotFound], deleting a document that does not exist returns
+  /// `{"id": documentId}` instead of throwing [ObjectNotFound].
+  Future<Map<String, dynamic>> delete({bool? ignoreNotFound}) async {
+    return await _apiCall.delete(
+      _endpointPath,
+      queryParams:
+          ignoreNotFound == null ? null : {'ignore_not_found': ignoreNotFound},
+    );
   }
 
   /// Retrieves a document from a collection.
-  Future<Map<String, dynamic>> retrieve() async {
-    return await _apiCall.get(_endpointPath);
+  ///
+  /// [includeFields] and [excludeFields] limit which fields of the document
+  /// are returned.
+  Future<Map<String, dynamic>> retrieve({
+    List<String>? includeFields,
+    List<String>? excludeFields,
+  }) async {
+    final queryParams = <String, dynamic>{
+      if (includeFields != null) 'include_fields': includeFields.join(','),
+      if (excludeFields != null) 'exclude_fields': excludeFields.join(','),
+    };
+    return await _apiCall.get(
+      _endpointPath,
+      queryParams: queryParams.isEmpty ? null : queryParams,
+    );
   }
 
   /// Updates a document.

@@ -31,14 +31,10 @@ operations:
   compactDb:
 
 query_params:
-  getCollections: [exclude_fields, limit, offset]
   createCollection: [copy_documents, src_name]
-  deleteCollection: [compact_store]
   # create(), upsert() and update() each force their own action, so there is
   # no way to send action=emplace.
   indexDocument: [action]
-  getDocument: [exclude_fields, include_fields]
-  deleteDocument: [ignore_not_found]
 
 request_missing:
   # `drop` is sent on update, where it belongs.

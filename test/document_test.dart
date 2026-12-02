@@ -33,6 +33,33 @@ void main() {
       ).thenAnswer((realInvocation) => Future.value(documentMap));
       expect(await document.delete(), equals(documentMap));
     });
+    test('delete() sends ignore_not_found', () async {
+      when(
+        mock.delete(
+          '/collections/companies/documents/124',
+          queryParams: {'ignore_not_found': true},
+        ),
+      ).thenAnswer((realInvocation) => Future.value({'id': '124'}));
+      expect(
+          await document.delete(ignoreNotFound: true), equals({'id': '124'}));
+    });
+    test('retrieve() sends include_fields and exclude_fields', () async {
+      when(
+        mock.get(
+          '/collections/companies/documents/124',
+          queryParams: {
+            'include_fields': 'company_name,country',
+            'exclude_fields': 'id',
+          },
+        ),
+      ).thenAnswer((realInvocation) => Future.value(documentMap));
+      expect(
+          await document.retrieve(
+            includeFields: ['company_name', 'country'],
+            excludeFields: ['id'],
+          ),
+          equals(documentMap));
+    });
     test('retrieve() calls ApiCall.get()', () async {
       when(
         mock.get(

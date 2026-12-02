@@ -99,4 +99,54 @@ void main() {
         }))['found'],
         equals(1));
   });
+
+  test('document().retrieve() returns only includeFields', () async {
+    final document = await client
+        .collection(collectionName)
+        .document('1')
+        .retrieve(includeFields: ['company_name']);
+
+    expect(document, equals({'company_name': 'Stark Industries'}));
+  });
+
+  test('document().retrieve() leaves out excludeFields', () async {
+    final document = await client
+        .collection(collectionName)
+        .document('1')
+        .retrieve(excludeFields: ['num_employees', 'id']);
+
+    expect(document, equals({'company_name': 'Stark Industries'}));
+  });
+
+  test('document().delete() with ignoreNotFound does not throw', () async {
+    final document = client.collection(collectionName).document('missing');
+
+    expect(
+        await document.delete(ignoreNotFound: true), equals({'id': 'missing'}));
+    await expectLater(document.delete(), throwsA(isA<ObjectNotFound>()));
+  });
+
+  test('collections.retrieve() pages and excludes fields', () async {
+    final page = await client.collections.retrieve(
+      excludeFields: ['fields'],
+      limit: 1,
+      offset: 0,
+    );
+
+    expect(page, hasLength(1));
+    expect(page.single.fields, isEmpty);
+  });
+
+  test('collection().delete() accepts compactStore', () async {
+    final name = '${collectionName}_compact';
+    await client.collections.create(Schema(
+      name,
+      {Field('company_name', type: Type.string)},
+    ));
+
+    final deleted = await client.collection(name).delete(compactStore: true);
+    expect(deleted.name, equals(name));
+    await expectLater(
+        client.collection(name).retrieve(), throwsA(isA<ObjectNotFound>()));
+  });
 }

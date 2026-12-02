@@ -25,12 +25,18 @@ typedef Call = Future<Object?> Function(
 
 final Map<Op, Call> calls = {
   // Collections
-  Op.getCollections: (c, q, b) => c.collections.retrieve(),
+  Op.getCollections: (c, q, b) => c.collections.retrieve(
+        excludeFields: [q['exclude_fields'] as String],
+        limit: q['limit'] as int,
+        offset: q['offset'] as int,
+      ),
   Op.createCollection: (c, q, b) => c.collections.create(Schema.fromMap(b)),
   Op.getCollection: (c, q, b) => c.collection('collectionName').retrieve(),
   Op.updateCollection: (c, q, b) =>
       c.collection('collectionName').update(UpdateSchema.fromMap(b)),
-  Op.deleteCollection: (c, q, b) => c.collection('collectionName').delete(),
+  Op.deleteCollection: (c, q, b) => c
+      .collection('collectionName')
+      .delete(compactStore: q['compact_store'] as bool),
 
   // Documents
   Op.indexDocument: (c, q, b) =>
@@ -48,13 +54,18 @@ final Map<Op, Call> calls = {
   Op.importDocuments: (c, q, b) =>
       c.collection('collectionName').documents.importJSONL('{}', options: q),
   Op.getDocument: (c, q, b) =>
-      c.collection('collectionName').document('documentId').retrieve(),
+      c.collection('collectionName').document('documentId').retrieve(
+        includeFields: [q['include_fields'] as String],
+        excludeFields: [q['exclude_fields'] as String],
+      ),
   Op.updateDocument: (c, q, b) => c
       .collection('collectionName')
       .document('documentId')
       .update(b, options: q),
-  Op.deleteDocument: (c, q, b) =>
-      c.collection('collectionName').document('documentId').delete(),
+  Op.deleteDocument: (c, q, b) => c
+      .collection('collectionName')
+      .document('documentId')
+      .delete(ignoreNotFound: q['ignore_not_found'] as bool),
   Op.multiSearch: (c, q, b) => c.multiSearch
       .perform(b, queryParams: q.map((key, value) => MapEntry(key, '$value'))),
 

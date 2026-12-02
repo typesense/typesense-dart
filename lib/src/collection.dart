@@ -46,8 +46,15 @@ class Collection {
   }
 
   /// Deletes the specified collection.
-  Future<Schema> delete() async {
-    return Schema.fromMap(await _apiCall.delete(_endpointPath));
+  ///
+  /// With [compactStore], the server compacts the collection's on-disk store
+  /// after deleting it, to reclaim disk space right away.
+  Future<Schema> delete({bool? compactStore}) async {
+    return Schema.fromMap(await _apiCall.delete(
+      _endpointPath,
+      queryParams:
+          compactStore == null ? null : {'compact_store': compactStore},
+    ));
   }
 
   Documents get documents => _documents;
