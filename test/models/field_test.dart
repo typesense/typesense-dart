@@ -339,6 +339,79 @@ void main() {
     });
   });
 
+  group('Field vector and reference properties', () {
+    final map = {
+      'name': 'embedding',
+      'type': 'float[]',
+      'embed': {
+        'from': ['title', 'description'],
+        'model_config': {
+          'model_name': 'google/embedding-gecko-001',
+          'project_id': 'my-project',
+          'region': 'us-central1',
+          'service_account': {
+            'client_email': 'svc@my-project.iam.gserviceaccount.com',
+            'private_key': 'key',
+          },
+          'document_task': 'RETRIEVAL_DOCUMENT',
+          'query_prefix': 'query: ',
+        },
+      },
+      'vec_dist': 'ip',
+      'hnsw_params': {'ef_construction': 100, 'M': 8},
+    };
+
+    test('round-trip through fromMap() and toMap()', () {
+      expect(Field.fromMap(map).toMap(), equals(map));
+    });
+
+    test('are read into typed values', () {
+      final field = Field.fromMap(map);
+      expect(field.embed!.from, equals(['title', 'description']));
+      expect(field.embed!.modelConfig.modelName,
+          equals('google/embedding-gecko-001'));
+      expect(field.embed!.modelConfig.serviceAccount!.clientEmail,
+          equals('svc@my-project.iam.gserviceaccount.com'));
+      expect(field.vecDist, equals('ip'));
+      expect(field.hnswParams!.efConstruction, equals(100));
+      expect(field.hnswParams!.m, equals(8));
+    });
+
+    test('are part of equality', () {
+      expect(Field.fromMap(map), equals(Field.fromMap(map)));
+      expect(
+        Field.fromMap(map),
+        isNot(equals(Field.fromMap({...map, 'vec_dist': 'cosine'}))),
+      );
+    });
+
+    test('send async_reference and cascade_delete only when set', () {
+      final field = Field(
+        'author_id',
+        type: Type.string,
+        reference: 'authors.id',
+        asyncReference: true,
+        cascadeDelete: false,
+      );
+      expect(
+        field.toMap(),
+        equals({
+          'name': 'author_id',
+          'type': 'string',
+          'reference': 'authors.id',
+          'async_reference': true,
+          'cascade_delete': false,
+        }),
+      );
+      expect(
+          Field('author_id').toMap().keys, isNot(contains('async_reference')));
+    });
+
+    test('carry over to UpdateField.fromMap()', () {
+      expect(UpdateField.fromMap(map).toMap(), equals(map));
+    });
+  });
+
   group('UpdateField', () {
     late UpdateField field;
 

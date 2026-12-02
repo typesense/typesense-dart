@@ -81,6 +81,27 @@ class Field {
   /// Token values longer than this will be truncated.
   final int? truncateLen;
 
+  /// Allow documents to be indexed even when the document that [reference]
+  /// points to does not exist yet.
+  final bool? asyncReference;
+
+  /// Delete this document once every document it references is deleted.
+  ///
+  /// Can only be `false` on a [reference] field with [asyncReference] set to
+  /// `true`. The server defaults to `true`.
+  final bool? cascadeDelete;
+
+  /// Generates this vector field's values from other fields of the document
+  /// with an embedding model.
+  final FieldEmbed? embed;
+
+  /// Distance metric used for vector search on this field: `cosine` (the
+  /// server default) or `ip` for inner product.
+  final String? vecDist;
+
+  /// Parameters of the HNSW index built for this vector field.
+  final HnswParams? hnswParams;
+
   Field(
     this.name, {
     this.type,
@@ -100,6 +121,11 @@ class Field {
     this.symbolsToIndex,
     this.stemDictionary,
     this.truncateLen,
+    this.asyncReference,
+    this.cascadeDelete,
+    this.embed,
+    this.vecDist,
+    this.hnswParams,
   }) {
     if (name.isEmpty) {
       throw ArgumentError('Ensure Field.name is not empty');
@@ -131,6 +157,15 @@ class Field {
       symbolsToIndex: (map['symbols_to_index'] as List?)?.cast<String>(),
       stemDictionary: map['stem_dictionary'],
       truncateLen: map['truncate_len'],
+      asyncReference: map['async_reference'],
+      cascadeDelete: map['cascade_delete'],
+      embed: map['embed'] == null
+          ? null
+          : FieldEmbed.fromJson(map['embed'] as Map<String, dynamic>),
+      vecDist: map['vec_dist'],
+      hnswParams: map['hnsw_params'] == null
+          ? null
+          : HnswParams.fromJson(map['hnsw_params'] as Map<String, dynamic>),
     );
   }
 
@@ -185,6 +220,21 @@ class Field {
     if (truncateLen != null) {
       map['truncate_len'] = truncateLen;
     }
+    if (asyncReference != null) {
+      map['async_reference'] = asyncReference;
+    }
+    if (cascadeDelete != null) {
+      map['cascade_delete'] = cascadeDelete;
+    }
+    if (embed != null) {
+      map['embed'] = embed!.toJson();
+    }
+    if (vecDist != null) {
+      map['vec_dist'] = vecDist;
+    }
+    if (hnswParams != null) {
+      map['hnsw_params'] = hnswParams!.toJson();
+    }
     return map;
   }
 
@@ -212,7 +262,12 @@ class Field {
       tokenSeparators.hashCode ^
       symbolsToIndex.hashCode ^
       stemDictionary.hashCode ^
-      truncateLen.hashCode;
+      truncateLen.hashCode ^
+      asyncReference.hashCode ^
+      cascadeDelete.hashCode ^
+      embed.hashCode ^
+      vecDist.hashCode ^
+      hnswParams.hashCode;
 
   @override
   bool operator ==(Object other) {
@@ -235,7 +290,12 @@ class Field {
         _listEquals(other.tokenSeparators, tokenSeparators) &&
         _listEquals(other.symbolsToIndex, symbolsToIndex) &&
         other.stemDictionary == stemDictionary &&
-        other.truncateLen == truncateLen;
+        other.truncateLen == truncateLen &&
+        other.asyncReference == asyncReference &&
+        other.cascadeDelete == cascadeDelete &&
+        other.embed == embed &&
+        other.vecDist == vecDist &&
+        other.hnswParams == hnswParams;
   }
 }
 
@@ -247,6 +307,228 @@ bool _listEquals<T>(List<T>? a, List<T>? b) {
     if (a[i] != b[i]) return false;
   }
   return true;
+}
+
+/// Generates a vector field's values from other fields with an embedding model.
+class FieldEmbed {
+  /// Names of the fields whose values are embedded.
+  final List<String> from;
+
+  final EmbedModelConfig modelConfig;
+
+  FieldEmbed({required this.from, required this.modelConfig});
+
+  factory FieldEmbed.fromJson(Map<String, dynamic> json) => FieldEmbed(
+        from: (json['from'] as List).cast<String>(),
+        modelConfig: EmbedModelConfig.fromJson(
+            json['model_config'] as Map<String, dynamic>),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'from': from,
+        'model_config': modelConfig.toJson(),
+      };
+
+  @override
+  int get hashCode => Object.hash(Object.hashAll(from), modelConfig);
+
+  @override
+  bool operator ==(Object other) =>
+      other is FieldEmbed &&
+      _listEquals(other.from, from) &&
+      other.modelConfig == modelConfig;
+}
+
+/// The embedding model behind a [FieldEmbed], and the credentials to reach it.
+class EmbedModelConfig {
+  /// For example `ts/all-MiniLM-L12-v2` or `openai/text-embedding-3-small`.
+  final String modelName;
+  final String? apiKey;
+  final String? url;
+  final String? accessToken;
+  final String? refreshToken;
+  final String? clientId;
+  final String? clientSecret;
+  final String? projectId;
+
+  /// GCP region of the Vertex AI model. The server defaults to `us-central1`.
+  final String? region;
+
+  /// GCP service account credentials, used instead of [accessToken],
+  /// [refreshToken], [clientId] and [clientSecret].
+  final GcpServiceAccount? serviceAccount;
+
+  /// GCP task type used when embedding documents. The server defaults to
+  /// `RETRIEVAL_DOCUMENT`.
+  final String? documentTask;
+
+  /// GCP task type used when embedding queries. The server defaults to
+  /// `RETRIEVAL_QUERY`.
+  final String? queryTask;
+
+  final String? indexingPrefix;
+  final String? queryPrefix;
+
+  EmbedModelConfig({
+    required this.modelName,
+    this.apiKey,
+    this.url,
+    this.accessToken,
+    this.refreshToken,
+    this.clientId,
+    this.clientSecret,
+    this.projectId,
+    this.region,
+    this.serviceAccount,
+    this.documentTask,
+    this.queryTask,
+    this.indexingPrefix,
+    this.queryPrefix,
+  });
+
+  factory EmbedModelConfig.fromJson(Map<String, dynamic> json) =>
+      EmbedModelConfig(
+        modelName: json['model_name'] as String,
+        apiKey: json['api_key'] as String?,
+        url: json['url'] as String?,
+        accessToken: json['access_token'] as String?,
+        refreshToken: json['refresh_token'] as String?,
+        clientId: json['client_id'] as String?,
+        clientSecret: json['client_secret'] as String?,
+        projectId: json['project_id'] as String?,
+        region: json['region'] as String?,
+        serviceAccount: json['service_account'] == null
+            ? null
+            : GcpServiceAccount.fromJson(
+                json['service_account'] as Map<String, dynamic>),
+        documentTask: json['document_task'] as String?,
+        queryTask: json['query_task'] as String?,
+        indexingPrefix: json['indexing_prefix'] as String?,
+        queryPrefix: json['query_prefix'] as String?,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'model_name': modelName,
+        if (apiKey != null) 'api_key': apiKey,
+        if (url != null) 'url': url,
+        if (accessToken != null) 'access_token': accessToken,
+        if (refreshToken != null) 'refresh_token': refreshToken,
+        if (clientId != null) 'client_id': clientId,
+        if (clientSecret != null) 'client_secret': clientSecret,
+        if (projectId != null) 'project_id': projectId,
+        if (region != null) 'region': region,
+        if (serviceAccount != null) 'service_account': serviceAccount!.toJson(),
+        if (documentTask != null) 'document_task': documentTask,
+        if (queryTask != null) 'query_task': queryTask,
+        if (indexingPrefix != null) 'indexing_prefix': indexingPrefix,
+        if (queryPrefix != null) 'query_prefix': queryPrefix,
+      };
+
+  @override
+  int get hashCode => Object.hash(
+        modelName,
+        apiKey,
+        url,
+        accessToken,
+        refreshToken,
+        clientId,
+        clientSecret,
+        projectId,
+        region,
+        serviceAccount,
+        documentTask,
+        queryTask,
+        indexingPrefix,
+        queryPrefix,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is EmbedModelConfig &&
+      other.modelName == modelName &&
+      other.apiKey == apiKey &&
+      other.url == url &&
+      other.accessToken == accessToken &&
+      other.refreshToken == refreshToken &&
+      other.clientId == clientId &&
+      other.clientSecret == clientSecret &&
+      other.projectId == projectId &&
+      other.region == region &&
+      other.serviceAccount == serviceAccount &&
+      other.documentTask == documentTask &&
+      other.queryTask == queryTask &&
+      other.indexingPrefix == indexingPrefix &&
+      other.queryPrefix == queryPrefix;
+}
+
+/// GCP service account credentials for Vertex AI.
+class GcpServiceAccount {
+  final String clientEmail;
+  final String privateKey;
+
+  /// The server defaults to `https://oauth2.googleapis.com/token`.
+  final String? tokenUri;
+
+  GcpServiceAccount({
+    required this.clientEmail,
+    required this.privateKey,
+    this.tokenUri,
+  });
+
+  factory GcpServiceAccount.fromJson(Map<String, dynamic> json) =>
+      GcpServiceAccount(
+        clientEmail: json['client_email'] as String,
+        privateKey: json['private_key'] as String,
+        tokenUri: json['token_uri'] as String?,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'client_email': clientEmail,
+        'private_key': privateKey,
+        if (tokenUri != null) 'token_uri': tokenUri,
+      };
+
+  @override
+  int get hashCode => Object.hash(clientEmail, privateKey, tokenUri);
+
+  @override
+  bool operator ==(Object other) =>
+      other is GcpServiceAccount &&
+      other.clientEmail == clientEmail &&
+      other.privateKey == privateKey &&
+      other.tokenUri == tokenUri;
+}
+
+/// Parameters of the HNSW index built for a vector field.
+class HnswParams {
+  /// Size of the candidate list while building the index. The server defaults
+  /// to 200.
+  final int? efConstruction;
+
+  /// Number of connections each node keeps in the index. The server defaults
+  /// to 16.
+  final int? m;
+
+  HnswParams({this.efConstruction, this.m});
+
+  factory HnswParams.fromJson(Map<String, dynamic> json) => HnswParams(
+        efConstruction: json['ef_construction'] as int?,
+        m: json['M'] as int?,
+      );
+
+  Map<String, dynamic> toJson() => {
+        if (efConstruction != null) 'ef_construction': efConstruction,
+        if (m != null) 'M': m,
+      };
+
+  @override
+  int get hashCode => Object.hash(efConstruction, m);
+
+  @override
+  bool operator ==(Object other) =>
+      other is HnswParams &&
+      other.efConstruction == efConstruction &&
+      other.m == m;
 }
 
 /// Used to update a colletion's fields.
@@ -277,6 +559,11 @@ class UpdateField extends Field {
     super.symbolsToIndex,
     super.stemDictionary,
     super.truncateLen,
+    super.asyncReference,
+    super.cascadeDelete,
+    super.embed,
+    super.vecDist,
+    super.hnswParams,
     this.shouldDrop = false,
   });
 
@@ -311,6 +598,11 @@ class UpdateField extends Field {
       symbolsToIndex: field.symbolsToIndex,
       stemDictionary: field.stemDictionary,
       truncateLen: field.truncateLen,
+      asyncReference: field.asyncReference,
+      cascadeDelete: field.cascadeDelete,
+      embed: field.embed,
+      vecDist: field.vecDist,
+      hnswParams: field.hnswParams,
       shouldDrop: map['drop'] ?? false,
     );
   }

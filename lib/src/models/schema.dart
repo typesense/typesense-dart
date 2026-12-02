@@ -64,6 +64,9 @@ class Schema extends BaseSchema {
   /// List of characters to use as token separators at the collection level.
   final List<String>? tokenSeparators;
 
+  /// Model used to transcribe voice queries for this collection.
+  final VoiceQueryModel? voiceQueryModel;
+
   Schema(
     this.name,
     super.fields, {
@@ -74,6 +77,7 @@ class Schema extends BaseSchema {
     this.numMemoryShards,
     this.symbolsToIndex,
     this.tokenSeparators,
+    this.voiceQueryModel,
     super.curationSets,
     super.synonymSets,
     super.metadata,
@@ -110,6 +114,10 @@ class Schema extends BaseSchema {
       numMemoryShards: map['num_memory_shards'],
       symbolsToIndex: (map['symbols_to_index'] as List?)?.cast<String>(),
       tokenSeparators: (map['token_separators'] as List?)?.cast<String>(),
+      voiceQueryModel: map['voice_query_model'] == null
+          ? null
+          : VoiceQueryModel.fromJson(
+              map['voice_query_model'] as Map<String, dynamic>),
       curationSets: (map['curation_sets'] as List?)?.cast<String>().toSet(),
       synonymSets: (map['synonym_sets'] as List?)?.cast<String>().toSet(),
       metadata: (map['metadata'] as Map?)?.cast<String, String>(),
@@ -141,8 +149,26 @@ class Schema extends BaseSchema {
     if (tokenSeparators != null) {
       map['token_separators'] = tokenSeparators;
     }
+    if (voiceQueryModel != null) {
+      map['voice_query_model'] = voiceQueryModel!.toJson();
+    }
     return map;
   }
+}
+
+/// Model used to transcribe voice queries.
+class VoiceQueryModel {
+  /// For example `ts/whisper/base.en`.
+  final String? modelName;
+
+  VoiceQueryModel({this.modelName});
+
+  factory VoiceQueryModel.fromJson(Map<String, dynamic> json) =>
+      VoiceQueryModel(modelName: json['model_name'] as String?);
+
+  Map<String, dynamic> toJson() => {
+        if (modelName != null) 'model_name': modelName,
+      };
 }
 
 class UpdateSchema extends BaseSchema {

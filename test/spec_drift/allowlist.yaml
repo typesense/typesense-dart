@@ -41,22 +41,9 @@ query_params:
   deleteDocument: [ignore_not_found]
 
 request_missing:
-  # Collection fields cannot set these yet. `drop` is sent on update, where it
-  # belongs.
+  # `drop` is sent on update, where it belongs.
   createCollection:
-    - fields[].async_reference
-    - fields[].cascade_delete
     - fields[].drop
-    - fields[].embed
-    - fields[].hnsw_params
-    - fields[].vec_dist
-    - voice_query_model
-  updateCollection:
-    - fields[].async_reference
-    - fields[].cascade_delete
-    - fields[].embed
-    - fields[].hnsw_params
-    - fields[].vec_dist
   upsertCurationSet: [description]
   createNLSearchModel: [service_account, url]
   # `id` travels in the path on update.
@@ -72,9 +59,7 @@ request_extras:
 
 model_reads:
   # `drop` only appears in update requests, never in a response.
-  Field/Field:
-    [async_reference, cascade_delete, drop, embed, hnsw_params, vec_dist]
-  Schema/CollectionResponse: [voice_query_model]
+  Field/Field: [drop]
   SynonymSetRetrieveSchema/SynonymSetSchema: [name]
   SynonymSetCreateSchema/SynonymSetSchema: [name]
   CurationSetSchema/CurationSetSchema: [description]

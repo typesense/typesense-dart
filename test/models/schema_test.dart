@@ -234,4 +234,19 @@ void main() {
       );
     });
   });
+
+  test('Schema reads and sends voice_query_model', () {
+    final map = {
+      'name': 'companies',
+      'fields': [
+        {'name': 'name', 'type': 'string'},
+      ],
+      'voice_query_model': {'model_name': 'ts/whisper/base.en'},
+    };
+    final schema = Schema.fromMap(map);
+
+    expect(schema.voiceQueryModel!.modelName, equals('ts/whisper/base.en'));
+    expect(schema.toMap()['voice_query_model'],
+        equals({'model_name': 'ts/whisper/base.en'}));
+  });
 }
