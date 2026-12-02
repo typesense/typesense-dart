@@ -63,6 +63,25 @@ Stop the Typesense server:
 docker compose down
 ```
 
+## Keeping up with the API spec
+
+`test/spec_drift_test.dart` checks the client against the Typesense OpenAPI spec in `test/fixtures/openapi.yml`. It needs no server. For every spec operation it checks that the client can call it on the right method and path, and that the call can send every query param. For each request model it checks that every spec key is sent. For each response model it checks that every spec key is read.
+
+Known gaps are listed in `test/fixtures/spec_drift_allowlist.yaml`. The test fails on a gap that is not listed, and on a listed gap that has been fixed.
+
+- **You closed a gap:** delete its entry from the allowlist in the same change.
+- **You added a call or a model:** add it to `_calls`, `_writes` or `_reads` in the test, so it is checked too.
+- **You are leaving a new gap open on purpose:** add it to the allowlist with a comment saying why.
+
+To move to a newer spec, download it from [typesense-api-spec](https://github.com/typesense/typesense-api-spec):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/typesense/typesense-api-spec/master/openapi.yml -o test/fixtures/openapi.yml
+dart test test/spec_drift_test.dart
+```
+
+Each failure names the operation or model and the keys that drifted. Implement them, or allowlist the ones you are leaving for later.
+
 ## Formatting
 
 ```sh
