@@ -1,0 +1,59 @@
+# Known drift between the client and test/fixtures/openapi.yml.
+#
+# test/spec_drift_test.dart fails on any gap not listed here, and on any listed
+# gap that no longer exists. When you close a gap, delete its entry in the same
+# change. Add an entry only for a gap you are deliberately leaving open, with a
+# comment saying why.
+#
+# Sections, each keyed by spec operationId or by DartClass/SpecSchema:
+#   operations    spec operations the client has no call for
+#   query_params  query params a call cannot send, or sends with another value
+#   query_extras  query params a call sends that the spec does not list
+#   model_writes  spec keys a request model never sends
+#   model_extras  keys a request model sends that the spec does not list
+#   model_reads   spec keys a response model never reads
+
+operations:
+  getSchemaChanges:
+  clearCache:
+  compactDb:
+
+query_params:
+  getCollections: [exclude_fields, limit, offset]
+  createCollection: [copy_documents, src_name]
+  deleteCollection: [compact_store]
+  # create(), upsert() and update() each force their own action, so there is
+  # no way to send action=emplace.
+  indexDocument: [action]
+  getDocument: [exclude_fields, include_fields]
+  deleteDocument: [ignore_not_found]
+
+model_writes:
+  # `drop` is sent by UpdateField, which is what collection updates use.
+  Field/Field:
+    [async_reference, cascade_delete, drop, embed, hnsw_params, vec_dist]
+  Schema/CollectionSchema: [voice_query_model]
+  CurationSetUpsertSchema/CurationSetCreateSchema: [description]
+  NLSearchModelCreateSchema/NLSearchModelCreateSchema: [service_account, url]
+  # `id` travels in the path on update.
+  NLSearchModelUpdateSchema/NLSearchModelUpdateSchema:
+    [id, service_account, url]
+  # The model sends the event type as `type`. The server infers it from the
+  # rule when it is absent, so events still work.
+  AnalyticsEventCreateSchema/AnalyticsEvent: [event_type]
+
+model_extras:
+  Schema/CollectionSchema: [num_documents]
+  SynonymItemSchema/SynonymItemUpsertSchema: [id]
+  AnalyticsEventCreateSchema/AnalyticsEvent: [type]
+
+model_reads:
+  # `drop` only appears in update requests, never in a response.
+  Field/Field:
+    [async_reference, cascade_delete, drop, embed, hnsw_params, vec_dist]
+  Schema/CollectionResponse: [voice_query_model]
+  SynonymSetRetrieveSchema/SynonymSetSchema: [name]
+  SynonymSetCreateSchema/SynonymSetSchema: [name]
+  CurationSetSchema/CurationSetSchema: [description]
+  CurationSetsListEntrySchema/CurationSetSchema: [description]
+  NLSearchModelSchema/NLSearchModelSchema: [service_account, url]
