@@ -70,7 +70,7 @@ docker compose down
 Known gaps are listed in `test/spec_drift/allowlist.yaml`. The test fails on a gap that is not listed, and on a listed gap that has been fixed.
 
 - **You closed a gap:** delete its entry from the allowlist in the same change.
-- **You added a call or a model:** add it to `calls` or `reads` in `test/spec_drift/registry.dart`, so it is checked too.
+- **You added an endpoint:** add its call to `calls` in `test/spec_drift/registry.dart`. If the client parses the response into a model, add the model to `reads`; if it returns a plain `Map`, add the operation to `untypedResponses`. The test tells you when one is missing.
 - **You are leaving a new gap open on purpose:** add it to the allowlist with a comment saying why.
 
 The first line of the spec names the [typesense-api-spec](https://github.com/typesense/typesense-api-spec) commit it came from. To move to a newer spec, run:

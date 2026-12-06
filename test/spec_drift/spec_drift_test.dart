@@ -48,6 +48,12 @@ void main() {
   // Spec schemas that have their own read check, so other read checks do not
   // descend into them and report the same gap twice.
   final checkedSchemas = reads.keys.map(_specName).toSet();
+  final operations = {for (final op in spec.operations) op.id: op};
+
+  // The schema a read check parses: a named spec schema, or the inline
+  // response of the operation it names.
+  Map<String, dynamic> readSchema(String id) =>
+      operations[_specName(id)]?.responseSchema ?? spec.ref(_specName(id));
 
   group('operations', () {
     for (final op in spec.operations) {
@@ -122,7 +128,7 @@ void main() {
   group('model reads', () {
     for (final MapEntry(key: id, value: read) in reads.entries) {
       test(id, () {
-        final schema = spec.ref(_specName(id));
+        final schema = readSchema(id);
         final recorded = <String>{};
         read(ReadRecorder(
           spec.sample(schema) as Map<String, dynamic>,
@@ -134,6 +140,34 @@ void main() {
         });
       });
     }
+  });
+
+  test('every response is read by a checked model, or marked untyped', () {
+    final unchecked = <String, String>{}, wronglyUntyped = <String>{};
+    for (final op in spec.operations) {
+      final schema = op.responseSchema;
+      if (!calls.containsKey(op.id) || schema == null) continue;
+      final model = spec.modelName(schema);
+      final checked =
+          checkedSchemas.contains(model) || checkedSchemas.contains(op.id);
+      if (untypedResponses.contains(op.id)) {
+        if (checked) wronglyUntyped.add(op.id);
+      } else if (!checked) {
+        unchecked[op.id] = model ?? 'an inline schema';
+      }
+    }
+    expect(unchecked, isEmpty,
+        reason: 'These responses are not checked. Add the model the client '
+            'parses each into to `reads` in registry.dart, or, if the client '
+            'returns it untyped, add the operation to `untypedResponses`: '
+            '$unchecked');
+    expect(wronglyUntyped, isEmpty,
+        reason: 'These responses have a read check. Remove them from '
+            '`untypedResponses` in registry.dart: $wronglyUntyped');
+    final unknown = untypedResponses.difference(calls.keys.toSet());
+    expect(unknown, isEmpty,
+        reason: 'These have no entry in `calls`. Remove them from '
+            '`untypedResponses` in registry.dart: $unknown');
   });
 
   test('every call names a spec operation', () {

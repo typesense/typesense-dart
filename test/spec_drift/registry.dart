@@ -217,7 +217,8 @@ StopwordCreateSchema _stopwordCreate(Map<String, dynamic> json) =>
     );
 
 /// Response models, keyed by `DartClass/SpecSchema`: each parses the spec
-/// response that the client parses it from.
+/// response that the client parses it from. For an operation whose response
+/// is an inline schema, use `DartClass/operationId`.
 final Map<String, void Function(Map<String, dynamic>)> reads = {
   'Field/Field': Field.fromMap,
   'Schema/CollectionResponse': Schema.fromMap,
@@ -253,10 +254,30 @@ final Map<String, void Function(Map<String, dynamic>)> reads = {
   'AnalyticsEventsRetrieveSchema/AnalyticsEventsResponse':
       AnalyticsEventsRetrieveSchema.fromJson,
   'StopwordSchema/StopwordsSetRetrieveSchema': StopwordSchema.fromJson,
+  'StopwordSchema/StopwordsSetSchema': StopwordSchema.fromJson,
+  'StopwordDeleteSchema/deleteStopwordsSet': StopwordDeleteSchema.fromJson,
   'StopwordsRetrieveSchema/StopwordsSetsRetrieveAllSchema':
       StopwordsRetrieveSchema.fromJson,
   'StemmingDictionarySchema/StemmingDictionary':
       StemmingDictionarySchema.fromJson,
+  'StemmingDictionariesRetrieveSchema/listStemmingDictionaries':
+      StemmingDictionariesRetrieveSchema.fromJson,
+};
+
+/// Operations whose JSON response the client returns as a plain `Map` or
+/// `List`, so there is no model whose reads could be checked.
+const Set<String> untypedResponses = {
+  // Documents and search
+  'indexDocument', 'updateDocuments', 'deleteDocuments', 'searchCollection',
+  'getDocument', 'updateDocument', 'deleteDocument', 'multiSearch',
+  // Keys and aliases
+  'getKeys', 'createKey', 'getKey', 'deleteKey',
+  'getAliases', 'upsertAlias', 'getAlias', 'deleteAlias',
+  // Cluster
+  'debug', 'health', 'retrieveMetrics', 'retrieveAPIStats',
+  'takeSnapshot', 'vote', 'toggleSlowRequestLog',
+  // Presets
+  'retrieveAllPresets', 'retrievePreset', 'upsertPreset', 'deletePreset',
 };
 
 /// Sample values the generic ones would make invalid for the client, by

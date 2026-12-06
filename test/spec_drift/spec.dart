@@ -103,6 +103,20 @@ class Spec {
   static String? refName(Map<String, dynamic> schema) =>
       (schema[r'$ref'] as String?)?.split('/').last;
 
+  /// The named schema a response is made of: [schema] itself, the items of an
+  /// array, or, like [sample], the first option of a `oneOf` or `anyOf`. Null
+  /// for an inline schema.
+  String? modelName(Map<String, dynamic> schema) {
+    if (refName(schema) case final name?) return name;
+    final resolved = resolve(schema);
+    if (resolved['oneOf'] ?? resolved['anyOf'] case [final first, ...]) {
+      return modelName(first as Map<String, dynamic>);
+    }
+    return resolved['type'] == 'array'
+        ? modelName(resolved['items'] as Map<String, dynamic>)
+        : null;
+  }
+
   /// Follows `$ref`s and merges `allOf` parts into one schema.
   Map<String, dynamic> resolve(dynamic schema) {
     var current = schema as Map<String, dynamic>;
