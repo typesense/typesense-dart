@@ -216,38 +216,6 @@ StopwordCreateSchema _stopwordCreate(Map<String, dynamic> json) =>
       locale: json['locale'] as String?,
     );
 
-/// Request models, keyed by `DartClass/SpecSchema`: each builds the model from
-/// a full spec sample and returns what the client would send.
-final Map<String, Map<String, dynamic> Function(Map<String, dynamic>)> writes =
-    {
-  'Field/Field': (json) => Field.fromMap(json).toMap(),
-  'Schema/CollectionSchema': (json) => Schema.fromMap(json).toMap(),
-  'UpdateSchema/CollectionUpdateSchema': (json) =>
-      UpdateSchema.fromMap(json).toMap(),
-  'SynonymSetCreateSchema/SynonymSetCreateSchema': (json) =>
-      SynonymSetCreateSchema.fromJson(json).toJson(),
-  'SynonymItemSchema/SynonymItemUpsertSchema': (json) =>
-      SynonymItemSchema.fromJson({...json, 'id': 'x'}).toJson(),
-  'CurationSetUpsertSchema/CurationSetCreateSchema': (json) =>
-      _curationSetUpsert(json).toJson(),
-  'CurationObjectSchema/CurationItemCreateSchema': (json) =>
-      CurationObjectSchema.fromJson(json).toJson(),
-  'ConversationModelCreateSchema/ConversationModelCreateSchema': (json) =>
-      ConversationModelCreateSchema.fromJson(json).toJson(),
-  'NLSearchModelCreateSchema/NLSearchModelCreateSchema': (json) =>
-      NLSearchModelCreateSchema.fromJson(json).toJson(),
-  'NLSearchModelUpdateSchema/NLSearchModelUpdateSchema': (json) =>
-      NLSearchModelUpdateSchema.fromJson(json).toJson(),
-  'AnalyticsRuleCreateSchema/AnalyticsRuleCreate': (json) =>
-      AnalyticsRuleCreateSchema.fromJson(json).toJson(),
-  'AnalyticsRuleUpsertSchema/AnalyticsRuleUpdate': (json) =>
-      _analyticsRuleUpsert(json).toJson(),
-  'AnalyticsEventCreateSchema/AnalyticsEvent': (json) =>
-      _analyticsEvent(json).toJson(),
-  'StopwordCreateSchema/StopwordsSetUpsertSchema': (json) =>
-      _stopwordCreate(json).toJson(),
-};
-
 /// Response models, keyed by `DartClass/SpecSchema`: each parses the spec
 /// response that the client parses it from.
 final Map<String, void Function(Map<String, dynamic>)> reads = {

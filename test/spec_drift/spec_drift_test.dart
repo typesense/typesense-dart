@@ -7,8 +7,8 @@
 ///   right method to the right path.
 /// - **query params**: each call can send every query param the spec lists for
 ///   it, with the value the caller gave.
-/// - **model writes**: a request model's `toJson`/`toMap` sends every key of its
-///   spec schema, and nothing the spec does not know.
+/// - **request bodies**: each call sends every key of the spec's request body,
+///   and nothing the spec does not know, as the body goes over the wire.
 /// - **model reads**: a response model's `fromJson`/`fromMap` reads every key
 ///   of its spec schema.
 ///
@@ -19,6 +19,9 @@
 @TestOn('vm')
 library;
 
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
 
 import 'allowlist.dart';
@@ -31,16 +34,20 @@ const _allowlistPath = 'test/spec_drift/allowlist.yaml';
 
 String _specName(String checkId) => checkId.split('/').last;
 
+Map<String, dynamic> _jsonBody(http.Request request) {
+  final body = request.body.isEmpty ? null : json.decode(request.body);
+  return body is Map<String, dynamic>
+      ? body
+      : fail('Expected a JSON object body, got: ${request.body}');
+}
+
 void main() {
   final spec = Spec.load(_specPath, sampleOverrides: sampleOverrides);
   final allowlist = Allowlist.load(_allowlistPath);
 
-  // Spec schemas that have their own check, so other checks do not descend
-  // into them and report the same gap twice.
-  final checkedSchemas = {
-    ...writes.keys.map(_specName),
-    ...reads.keys.map(_specName),
-  };
+  // Spec schemas that have their own read check, so other read checks do not
+  // descend into them and report the same gap twice.
+  final checkedSchemas = reads.keys.map(_specName).toSet();
 
   group('operations', () {
     for (final op in spec.operations) {
@@ -89,24 +96,24 @@ void main() {
     }
   });
 
-  group('model writes', () {
-    for (final MapEntry(key: id, value: write) in writes.entries) {
-      test(id, () {
-        final schema = spec.ref(_specName(id));
+  group('request bodies', () {
+    for (final op in spec.operations) {
+      final call = calls[op.id];
+      final schema = op.requestSchema;
+      if (call == null || schema == null) continue;
+
+      test(op.id, () async {
         // Models often leave out a flag that holds its default, so a key
         // counts as sent when either value of every flag sends it.
         final diffs = [
           for (final flag in [true, false])
             spec.diffKeys(
-              schema,
-              write(spec.sample(schema, flag: flag) as Map<String, dynamic>),
-              skip: checkedSchemas,
-            ),
+                schema, _jsonBody(await send(spec, op, call, flag: flag))),
         ];
-
-        allowlist.expectGaps(id, {
-          'model_writes': diffs.first.missing.intersection(diffs.last.missing),
-          'model_extras': diffs.first.extra.union(diffs.last.extra),
+        allowlist.expectGaps(op.id, {
+          'request_missing':
+              diffs.first.missing.intersection(diffs.last.missing),
+          'request_extras': diffs.first.extra.union(diffs.last.extra),
         });
       });
     }
@@ -143,8 +150,8 @@ void main() {
       'operations': spec.operations.map((op) => op.id).toSet(),
       'query_params': calls.keys.toSet(),
       'query_extras': calls.keys.toSet(),
-      'model_writes': writes.keys.toSet(),
-      'model_extras': writes.keys.toSet(),
+      'request_missing': calls.keys.toSet(),
+      'request_extras': calls.keys.toSet(),
       'model_reads': reads.keys.toSet(),
     };
     for (final MapEntry(key: section, value: entries)

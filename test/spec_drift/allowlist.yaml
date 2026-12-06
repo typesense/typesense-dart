@@ -5,13 +5,13 @@
 # change. Add an entry only for a gap you are deliberately leaving open, with a
 # comment saying why.
 #
-# Sections, each keyed by spec operationId or by DartClass/SpecSchema:
-#   operations    spec operations the client has no call for
-#   query_params  query params a call cannot send, or sends with another value
-#   query_extras  query params a call sends that the spec does not list
-#   model_writes  spec keys a request model never sends
-#   model_extras  keys a request model sends that the spec does not list
-#   model_reads   spec keys a response model never reads
+# Sections, keyed by spec operationId, or by DartClass/SpecSchema for reads:
+#   operations       spec operations the client has no call for
+#   query_params     query params a call cannot send, or sends with another value
+#   query_extras     query params a call sends that the spec does not list
+#   request_missing  request body keys a call never sends
+#   request_extras   request body keys a call sends that the spec does not list
+#   model_reads      spec keys a response model never reads
 
 operations:
   getSchemaChanges:
@@ -28,24 +28,35 @@ query_params:
   getDocument: [exclude_fields, include_fields]
   deleteDocument: [ignore_not_found]
 
-model_writes:
-  # `drop` is sent by UpdateField, which is what collection updates use.
-  Field/Field:
-    [async_reference, cascade_delete, drop, embed, hnsw_params, vec_dist]
-  Schema/CollectionSchema: [voice_query_model]
-  CurationSetUpsertSchema/CurationSetCreateSchema: [description]
-  NLSearchModelCreateSchema/NLSearchModelCreateSchema: [service_account, url]
+request_missing:
+  # Collection fields cannot set these yet. `drop` is sent on update, where it
+  # belongs.
+  createCollection:
+    - fields[].async_reference
+    - fields[].cascade_delete
+    - fields[].drop
+    - fields[].embed
+    - fields[].hnsw_params
+    - fields[].vec_dist
+    - voice_query_model
+  updateCollection:
+    - fields[].async_reference
+    - fields[].cascade_delete
+    - fields[].embed
+    - fields[].hnsw_params
+    - fields[].vec_dist
+  upsertCurationSet: [description]
+  createNLSearchModel: [service_account, url]
   # `id` travels in the path on update.
-  NLSearchModelUpdateSchema/NLSearchModelUpdateSchema:
-    [id, service_account, url]
+  updateNLSearchModel: [id, service_account, url]
   # The model sends the event type as `type`. The server infers it from the
   # rule when it is absent, so events still work.
-  AnalyticsEventCreateSchema/AnalyticsEvent: [event_type]
+  createAnalyticsEvent: [event_type]
 
-model_extras:
-  Schema/CollectionSchema: [num_documents]
-  SynonymItemSchema/SynonymItemUpsertSchema: [id]
-  AnalyticsEventCreateSchema/AnalyticsEvent: [type]
+request_extras:
+  createCollection: [num_documents]
+  upsertSynonymSetItem: [id]
+  createAnalyticsEvent: [type]
 
 model_reads:
   # `drop` only appears in update requests, never in a response.
