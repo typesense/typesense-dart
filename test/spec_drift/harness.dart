@@ -3,13 +3,16 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:test/test.dart';
 import 'package:typesense/typesense.dart';
 
 import 'registry.dart';
 import 'spec.dart';
 
 /// Runs [call] for [op] against a fake server and returns the request it sent.
-Future<http.Request?> send(Spec spec, Operation op, Call call) async {
+/// Fails, with what the call threw, if it sent none.
+Future<http.Request> send(Spec spec, Operation op, Call call,
+    {bool flag = true}) async {
   http.Request? sent;
   final client = Client(Configuration(
     'xyz',
@@ -31,13 +34,19 @@ Future<http.Request?> send(Spec spec, Operation op, Call call) async {
     numRetries: 0,
   ));
 
+  Object? error;
+  StackTrace? stack;
   try {
-    await call(client, op.sampleQuery(spec), op.sampleBody(spec));
-  } on Object {
-    // Only the request matters here. A response the client cannot parse is
-    // not drift in what it sends.
+    await call(client, op.sampleQuery(spec), op.sampleBody(spec, flag: flag));
+  } catch (e, s) {
+    // Once the request is sent, only it matters: a response the client cannot
+    // parse is not drift in what it sends.
+    error = e;
+    stack = s;
   }
-  return sent;
+  return sent ??
+      fail('${op.id}: the call in registry.dart sent no request. '
+          'It threw: $error\n$stack');
 }
 
 /// How a query param value goes over the wire.

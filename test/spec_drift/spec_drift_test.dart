@@ -55,9 +55,7 @@ void main() {
         allowlist.expectGaps(op.id, {'operations': const {}});
 
         final request = await send(spec, op, call);
-        expect(request, isNotNull,
-            reason: '${op.id}: the client call sent no request.');
-        expect(request!.method, op.method.toUpperCase(),
+        expect(request.method, op.method.toUpperCase(),
             reason: '${op.id}: wrong HTTP method.');
         expect(request.url.path, op.samplePath(spec),
             reason: '${op.id}: wrong path.');
@@ -68,14 +66,14 @@ void main() {
   group('query params', () {
     for (final op in spec.operations) {
       final call = calls[op.id];
-      // Run for calls without query params too, so the client sending any
-      // params at all is caught.
       if (call == null) continue;
 
+      // Runs for operations without query params too, so a call that sends
+      // params the spec does not list is caught.
       test(op.id, () async {
         final expected = op.sampleQuery(spec);
         final request = await send(spec, op, call);
-        final sent = request!.url.queryParameters;
+        final sent = request.url.queryParameters;
 
         allowlist.expectGaps(op.id, {
           'query_params': {
@@ -129,6 +127,15 @@ void main() {
         });
       });
     }
+  });
+
+  test('every call names a spec operation', () {
+    final removed = calls.keys.toSet()
+      ..removeAll(spec.operations.map((op) => op.id));
+    expect(removed, isEmpty,
+        reason: 'The spec no longer has these operations. Deprecate or remove '
+            'the client methods, and their entries in `calls` in '
+            'registry.dart: $removed');
   });
 
   test('allowlist names only known operations and models', () {
