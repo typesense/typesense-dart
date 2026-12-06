@@ -1,3 +1,4 @@
+# Source: https://github.com/typesense/typesense-api-spec/blob/480337707cd9caf7cba0c13e97242af84ab52d3e/openapi.yml
 openapi: 3.0.3
 info:
   title: Typesense API

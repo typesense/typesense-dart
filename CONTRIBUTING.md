@@ -73,12 +73,14 @@ Known gaps are listed in `test/spec_drift/allowlist.yaml`. The test fails on a g
 - **You added a call or a model:** add it to `calls`, `writes` or `reads` in `test/spec_drift/registry.dart`, so it is checked too.
 - **You are leaving a new gap open on purpose:** add it to the allowlist with a comment saying why.
 
-To move to a newer spec, download it from [typesense-api-spec](https://github.com/typesense/typesense-api-spec):
+The first line of the spec names the [typesense-api-spec](https://github.com/typesense/typesense-api-spec) commit it came from. To move to a newer spec, run:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/typesense/typesense-api-spec/master/openapi.yml -o test/fixtures/openapi.yml
+dart run tool/update_spec.dart   # latest master, or pass a commit, branch or tag
 dart test test/spec_drift
 ```
+
+In the PR, link the upstream changes, `https://github.com/typesense/typesense-api-spec/compare/<old>...<new>`, so reviewers can read them in place of the YAML diff.
 
 Each failure names the operation or model and the keys that drifted. Implement them, or allowlist the ones you are leaving for later.
 
