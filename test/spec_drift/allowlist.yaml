@@ -3,7 +3,8 @@
 # spec_drift_test.dart fails on any gap not listed here, and on any listed
 # gap that no longer exists. When you close a gap, delete its entry in the same
 # change. Add an entry only for a gap you are deliberately leaving open, with a
-# comment saying why.
+# comment saying why. Entries without a comment were already open when the test
+# was added, against spec commit 4803377.
 #
 # Sections, keyed by spec operationId, or by DartClass/SpecSchema for reads:
 #   operations       spec operations the client has no call for

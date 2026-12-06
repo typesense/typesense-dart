@@ -5,6 +5,17 @@ import 'package:yaml/yaml.dart';
 
 import 'spec.dart';
 
+/// What closes a gap, by allowlist section.
+const _howToFix = {
+  'operations': 'implement it, and add its call to `calls` in registry.dart',
+  'query_params': 'let the client call take and send them, and pass them '
+      'from its `calls` entry in registry.dart',
+  'query_extras': 'stop the client call sending them',
+  'request_missing': 'make the request model send them',
+  'request_extras': 'stop the request model sending them',
+  'model_reads': 'make the model read them',
+};
+
 /// The known gaps between the client and the spec, by section and then by
 /// operationId or check id.
 class Allowlist {
@@ -38,12 +49,14 @@ class Allowlist {
       final added = gaps.difference(allowed).toList()..sort();
       final fixed = allowed.difference(gaps).toList()..sort();
       if (added.isNotEmpty) {
-        problems.add('$section > $id has new gaps. Fix them, or add them '
-            'to $path: $added');
+        problems.add('$section > $id has new gaps: $added\n'
+            '  To fix: ${_howToFix[section] ?? 'close them'}.\n'
+            '  To leave them open: add them to $path with a comment saying '
+            'why.');
       }
       if (fixed.isNotEmpty) {
-        problems.add('$section > $id no longer has these gaps. Remove them '
-            'from $path: $fixed');
+        problems.add('$section > $id no longer has these gaps: $fixed\n'
+            '  Remove them from $path.');
       }
     }
     if (problems.isNotEmpty) fail(problems.join('\n'));
