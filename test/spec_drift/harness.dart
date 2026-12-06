@@ -1,0 +1,97 @@
+import 'dart:collection';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:typesense/typesense.dart';
+
+import 'registry.dart';
+import 'spec.dart';
+
+/// Runs [call] for [op] against a fake server and returns the request it sent.
+Future<http.Request?> send(Spec spec, Operation op, Call call) async {
+  http.Request? sent;
+  final client = Client(Configuration(
+    'xyz',
+    nodes: {
+      Node(
+        Protocol.http,
+        'localhost',
+        port: 8108,
+        client: MockClient((request) async {
+          sent ??= request;
+          return http.Response(
+            responseBodies[op.id] ?? json.encode(op.sampleResponse(spec)),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      ),
+    },
+    numRetries: 0,
+  ));
+
+  try {
+    await call(client, op.sampleQuery(spec), op.sampleBody(spec));
+  } on Object {
+    // Only the request matters here. A response the client cannot parse is
+    // not drift in what it sends.
+  }
+  return sent;
+}
+
+/// How a query param value goes over the wire.
+String queryValue(Object? value) => value is List ? value.join(',') : '$value';
+
+/// Drops the paths whose parent is in [paths] too: when `embed` is missing,
+/// `embed.from` adds nothing.
+Set<String> outermost(Set<String> paths) => {
+      for (final path in paths)
+        if (!paths.any((other) =>
+            path.startsWith('$other.') || path.startsWith('$other[].')))
+          path,
+    };
+
+/// A map that records the keys read from it, and from maps nested in it.
+class ReadRecorder extends MapBase<String, dynamic> {
+  final Map<String, dynamic> _map;
+  final Set<String> _reads;
+  final String _prefix;
+
+  ReadRecorder(this._map, this._reads, [this._prefix = '']);
+
+  @override
+  dynamic operator [](Object? key) {
+    if (!_map.containsKey(key)) return null;
+    final path = '$_prefix$key';
+    _reads.add(path);
+    return switch (_map[key]) {
+      Map<String, dynamic> map => ReadRecorder(map, _reads, '$path.'),
+      List list => [
+          for (final item in list)
+            item is Map<String, dynamic>
+                ? ReadRecorder(item, _reads, '$path[].')
+                : item,
+        ],
+      final value => value,
+    };
+  }
+
+  @override
+  bool containsKey(Object? key) {
+    _reads.add('$_prefix$key');
+    return _map.containsKey(key);
+  }
+
+  @override
+  void operator []=(String key, dynamic value) => _map[key] = value;
+
+  @override
+  void clear() => _map.clear();
+
+  @override
+  Iterable<String> get keys => _map.keys;
+
+  @override
+  dynamic remove(Object? key) => _map.remove(key);
+}

@@ -1,0 +1,152 @@
+/// Checks the client against the Typesense OpenAPI spec in
+/// `test/fixtures/openapi.yml`, without a running server.
+///
+/// Four kinds of drift are checked:
+///
+/// - **operations**: every spec operation has a client call that sends the
+///   right method to the right path.
+/// - **query params**: each call can send every query param the spec lists for
+///   it, with the value the caller gave.
+/// - **model writes**: a request model's `toJson`/`toMap` sends every key of its
+///   spec schema, and nothing the spec does not know.
+/// - **model reads**: a response model's `fromJson`/`fromMap` reads every key
+///   of its spec schema.
+///
+/// What the test knows about the client lives in `registry.dart`, and known
+/// gaps in `allowlist.yaml`. A gap that is not listed fails the test, and so
+/// does a listed gap that has been fixed: the entry must be removed in the
+/// same change. See CONTRIBUTING.md.
+@TestOn('vm')
+library;
+
+import 'package:test/test.dart';
+
+import 'allowlist.dart';
+import 'harness.dart';
+import 'registry.dart';
+import 'spec.dart';
+
+const _specPath = 'test/fixtures/openapi.yml';
+const _allowlistPath = 'test/spec_drift/allowlist.yaml';
+
+String _specName(String checkId) => checkId.split('/').last;
+
+void main() {
+  final spec = Spec.load(_specPath, sampleOverrides: sampleOverrides);
+  final allowlist = Allowlist.load(_allowlistPath);
+
+  // Spec schemas that have their own check, so other checks do not descend
+  // into them and report the same gap twice.
+  final checkedSchemas = {
+    ...writes.keys.map(_specName),
+    ...reads.keys.map(_specName),
+  };
+
+  group('operations', () {
+    for (final op in spec.operations) {
+      final call = calls[op.id];
+      test(op.id, () async {
+        if (call == null) {
+          allowlist.expectGaps(op.id, {
+            'operations': {'not implemented'}
+          });
+          return;
+        }
+        allowlist.expectGaps(op.id, {'operations': const {}});
+
+        final request = await send(spec, op, call);
+        expect(request, isNotNull,
+            reason: '${op.id}: the client call sent no request.');
+        expect(request!.method, op.method.toUpperCase(),
+            reason: '${op.id}: wrong HTTP method.');
+        expect(request.url.path, op.samplePath(spec),
+            reason: '${op.id}: wrong path.');
+      });
+    }
+  });
+
+  group('query params', () {
+    for (final op in spec.operations) {
+      final call = calls[op.id];
+      // Run for calls without query params too, so the client sending any
+      // params at all is caught.
+      if (call == null) continue;
+
+      test(op.id, () async {
+        final expected = op.sampleQuery(spec);
+        final request = await send(spec, op, call);
+        final sent = request!.url.queryParameters;
+
+        allowlist.expectGaps(op.id, {
+          'query_params': {
+            for (final MapEntry(:key, :value) in expected.entries)
+              if (sent[key] != queryValue(value)) key,
+          },
+          'query_extras': {
+            for (final key in sent.keys)
+              if (!expected.containsKey(key)) key,
+          },
+        });
+      });
+    }
+  });
+
+  group('model writes', () {
+    for (final MapEntry(key: id, value: write) in writes.entries) {
+      test(id, () {
+        final schema = spec.ref(_specName(id));
+        // Models often leave out a flag that holds its default, so a key
+        // counts as sent when either value of every flag sends it.
+        final diffs = [
+          for (final flag in [true, false])
+            spec.diffKeys(
+              schema,
+              write(spec.sample(schema, flag: flag) as Map<String, dynamic>),
+              skip: checkedSchemas,
+            ),
+        ];
+
+        allowlist.expectGaps(id, {
+          'model_writes': diffs.first.missing.intersection(diffs.last.missing),
+          'model_extras': diffs.first.extra.union(diffs.last.extra),
+        });
+      });
+    }
+  });
+
+  group('model reads', () {
+    for (final MapEntry(key: id, value: read) in reads.entries) {
+      test(id, () {
+        final schema = spec.ref(_specName(id));
+        final recorded = <String>{};
+        read(ReadRecorder(
+          spec.sample(schema) as Map<String, dynamic>,
+          recorded,
+        ));
+        allowlist.expectGaps(id, {
+          'model_reads': outermost(
+              spec.keyPaths(schema, skip: checkedSchemas).difference(recorded)),
+        });
+      });
+    }
+  });
+
+  test('allowlist names only known operations and models', () {
+    final known = {
+      'operations': spec.operations.map((op) => op.id).toSet(),
+      'query_params': calls.keys.toSet(),
+      'query_extras': calls.keys.toSet(),
+      'model_writes': writes.keys.toSet(),
+      'model_extras': writes.keys.toSet(),
+      'model_reads': reads.keys.toSet(),
+    };
+    for (final MapEntry(key: section, value: entries)
+        in allowlist.sections.entries) {
+      expect(known.keys, contains(section),
+          reason: 'Unknown allowlist section "$section".');
+      expect(known[section]!.containsAll(entries.keys), isTrue,
+          reason: 'Unknown ids in "$section": '
+              '${entries.keys.toSet().difference(known[section]!)}');
+    }
+  });
+}
