@@ -58,6 +58,9 @@ class Allowlist {
               ('operations', _) => throw FormatException(
                   '$path: "operations: $id" takes no value. '
                   'Write it as "$id:" alone.'),
+              // It would allow no gaps, so it could never be reported stale.
+              (_, []) => throw FormatException(
+                  '$path: "$section: $id" lists no keys. Delete the entry.'),
               (_, List list) => list.map((gap) => '$gap').toSet(),
               _ => throw FormatException(
                   '$path: "$section: $id" must be a list of keys, such as '
