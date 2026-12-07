@@ -28,9 +28,17 @@ class Operation {
           },
       };
 
+  /// A value for every query param. Arrays get two items, so a client that
+  /// sends them other than as one comma-separated value is caught.
   Map<String, dynamic> sampleQuery(Spec spec) => {
         for (final MapEntry(:key, :value) in queryParams(spec).entries)
-          key: spec.sample(value),
+          key: switch (spec.resolve(value)) {
+            {'type': 'array', 'items': final items} => [
+                spec.sample(items),
+                spec.sample(items),
+              ],
+            _ => spec.sample(value),
+          },
       };
 
   dynamic sampleBody(Spec spec, {bool flag = true}) {

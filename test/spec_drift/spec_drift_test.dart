@@ -134,12 +134,13 @@ void main() {
       test(op.id, () async {
         final expected = op.sampleQuery(spec);
         final request = await send(spec, op, call);
-        final sent = request.url.queryParameters;
+        // Every value of each key, so a repeated key is seen.
+        final sent = request.url.queryParametersAll;
 
         allowlist.expectGaps(op.id, {
           'query_params': {
             for (final MapEntry(:key, :value) in expected.entries)
-              if (sent[key] != queryValue(value)) key,
+              if (!sentAs(sent[key], value)) key,
           },
           'query_extras': {
             for (final key in sent.keys)

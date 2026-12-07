@@ -50,8 +50,14 @@ Future<http.Request> send(Spec spec, Operation op, Call call,
           'It threw: $error\n$stack');
 }
 
-/// How a query param value goes over the wire.
+/// How a query param value goes over the wire: once, with the items of a
+/// list joined by commas.
 String queryValue(Object? value) => value is List ? value.join(',') : '$value';
+
+/// Whether [sent], every value a request gave a query param, is [value] sent
+/// the way [queryValue] says.
+bool sentAs(List<String>? sent, Object? value) =>
+    sent != null && sent.length == 1 && sent.single == queryValue(value);
 
 /// Drops the paths whose parent is in [paths] too: when `embed` is missing,
 /// `embed.from` adds nothing.
