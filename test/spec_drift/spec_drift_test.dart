@@ -20,7 +20,6 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
@@ -34,8 +33,6 @@ const _specPath = 'test/fixtures/openapi.yml';
 const _allowlistPath = 'test/spec_drift/allowlist.yaml';
 
 final _ops = Op.values.asNameMap();
-
-String _specName(String checkId) => checkId.split('/').last;
 
 String _label(Operation op) =>
     '${op.id} (${op.method.toUpperCase()} ${op.path})';
@@ -53,13 +50,24 @@ void main() {
 
   // Spec schemas that have their own read check, so other read checks do not
   // descend into them and report the same gap twice.
-  final checkedSchemas = reads.keys.map(_specName).toSet();
+  final checkedSchemas = {
+    for (final read in reads)
+      if (read.schema case final schema?) schema.name,
+  };
+  final checkedResponses = {
+    for (final read in reads)
+      if (read.response case final op?) op,
+  };
   final operations = {for (final op in spec.operations) op.id: op};
 
   // The schema a read check parses: a named spec schema, or the inline
   // response of the operation it names.
-  Map<String, dynamic> readSchema(String id) =>
-      operations[_specName(id)]?.responseSchema ?? spec.ref(_specName(id));
+  Map<String, dynamic> readSchema(Read read) => switch (read) {
+        Read(schema: final schema?) => spec.ref(schema.name),
+        Read(response: final op?) => operations[op.name]?.responseSchema ??
+            fail('${read.id}: ${op.name} has no JSON response to read.'),
+        _ => throw StateError('unreachable'),
+      };
 
   group('operations', () {
     for (final op in spec.operations) {
@@ -139,15 +147,15 @@ void main() {
   });
 
   group('model reads', () {
-    for (final MapEntry(key: id, value: read) in reads.entries) {
-      test(id, () {
-        final schema = readSchema(id);
+    for (final read in reads) {
+      test(read.id, () {
+        final schema = readSchema(read);
         final recorded = <String>{};
-        read(ReadRecorder(
+        read.parse(ReadRecorder(
           spec.sample(schema) as Map<String, dynamic>,
           recorded,
         ));
-        allowlist.expectGaps(id, {
+        allowlist.expectGaps(read.id, {
           'model_reads': outermost(
               spec.keyPaths(schema, skip: checkedSchemas).difference(recorded)),
         });
@@ -156,24 +164,25 @@ void main() {
   });
 
   test('every response is read by a checked model, or marked untyped', () {
-    final unchecked = <String, String>{}, wronglyUntyped = <String>{};
+    final unchecked = <String>[], wronglyUntyped = <String>{};
     for (final op in spec.operations) {
       final schema = op.responseSchema;
       if (!calls.containsKey(_ops[op.id]) || schema == null) continue;
       final model = spec.modelName(schema);
-      final checked =
-          checkedSchemas.contains(model) || checkedSchemas.contains(op.id);
+      final checked = checkedSchemas.contains(model) ||
+          checkedResponses.contains(_ops[op.id]);
       if (untypedResponses.contains(_ops[op.id])) {
         if (checked) wronglyUntyped.add(op.id);
       } else if (!checked) {
-        unchecked[op.id] = model ?? 'an inline schema';
+        unchecked.add('  ${op.id}: Read(YourModel.fromJson, '
+            '${model == null ? 'response: Op.${op.id}' : 'schema: SpecSchema.$model'}),');
       }
     }
     expect(unchecked, isEmpty,
         reason: 'These responses are not checked. Add the model the client '
-            'parses each into to `reads` in registry.dart, or, if the client '
-            'returns it untyped, add the operation to `untypedResponses`: '
-            '$unchecked');
+            'parses each into to `reads` in registry.dart, as below. If the '
+            'client returns it as a plain Map, add the operation to '
+            '`untypedResponses` instead.\n${unchecked.join('\n')}');
     expect(wronglyUntyped, isEmpty,
         reason: 'These responses have a read check. Remove them from '
             '`untypedResponses` in registry.dart: $wronglyUntyped');
@@ -183,15 +192,17 @@ void main() {
             '`untypedResponses` in registry.dart: $unknown');
   });
 
-  test('the Op enum matches the spec', () {
-    final ids = spec.operations.map((op) => op.id).toList();
-    final source = File(_specPath).readAsLinesSync().first;
-    final sha = RegExp(r'[0-9a-f]{40}').firstMatch(source)?[0] ?? '<commit>';
-    expect(Op.values.map((op) => op.name).toList(), ids,
-        reason: 'operations.g.dart does not match the spec. Regenerate it '
-            'with `dart run tool/update_spec.dart $sha`. Then fix any '
-            'compile errors in registry.dart: they point at calls for '
-            'operations the spec no longer has.');
+  test('the Op and SpecSchema enums match the spec', () {
+    const reason = 'spec_ids.g.dart does not match the spec. Regenerate it '
+        'with `dart run tool/update_spec.dart --regenerate`. Then fix any '
+        'compile errors in registry.dart: they point at operations or '
+        'schemas the spec no longer has.';
+    expect(Op.values.map((op) => op.name).toList(),
+        spec.operations.map((op) => op.id).toList(),
+        reason: reason);
+    expect(SpecSchema.values.map((schema) => schema.name).toList(),
+        spec.schemaNames.toList(),
+        reason: reason);
   });
 
   test('allowlist names only known operations and models', () {
@@ -202,7 +213,7 @@ void main() {
       'query_extras': implemented,
       'request_missing': implemented,
       'request_extras': implemented,
-      'model_reads': reads.keys.toSet(),
+      'model_reads': reads.map((read) => read.id).toSet(),
     };
     for (final MapEntry(key: section, value: entries)
         in allowlist.sections.entries) {

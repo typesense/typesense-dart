@@ -79,6 +79,8 @@ class Spec {
   Map<String, dynamic> get _schemas =>
       document['components']['schemas'] as Map<String, dynamic>;
 
+  Iterable<String> get schemaNames => _schemas.keys;
+
   Map<String, dynamic> schema(String name) =>
       _schemas[name] as Map<String, dynamic>? ??
       (throw ArgumentError('No schema "$name" in $path'));

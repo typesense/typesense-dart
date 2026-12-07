@@ -1,15 +1,15 @@
 /// What the drift test needs to know about the client that the spec cannot
 /// tell it: which call reaches each operation, and which model parses each
 /// response. This is the file to edit when you add an endpoint or a model.
-/// Operations are values of [Op], generated from the spec. See
-/// CONTRIBUTING.md.
+/// Spec operations and schemas are values of [Op] and [SpecSchema], generated
+/// from the spec. See CONTRIBUTING.md.
 library;
 
 import 'package:typesense/typesense.dart';
 
-import 'operations.g.dart';
+import 'spec_ids.g.dart';
 
-export 'operations.g.dart';
+export 'spec_ids.g.dart';
 
 /// How a caller reaches each spec operation through the client.
 ///
@@ -222,53 +222,67 @@ StopwordCreateSchema _stopwordCreate(Map<String, dynamic> json) =>
       locale: json['locale'] as String?,
     );
 
-/// Response models, keyed by `DartClass/SpecSchema`: each parses the spec
-/// response that the client parses it from. For an operation whose response
-/// is an inline schema, use `DartClass/operationId`.
-final Map<String, void Function(Map<String, dynamic>)> reads = {
-  'Field/Field': Field.fromMap,
-  'Schema/CollectionResponse': Schema.fromMap,
-  'UpdateSchema/CollectionUpdateSchema': UpdateSchema.fromMap,
-  'SynonymSetSchema/SynonymSetSchema': SynonymSetSchema.fromJson,
-  'SynonymSetRetrieveSchema/SynonymSetSchema':
-      SynonymSetRetrieveSchema.fromJson,
-  'SynonymSetCreateSchema/SynonymSetSchema': SynonymSetCreateSchema.fromJson,
-  'SynonymItemSchema/SynonymItemSchema': SynonymItemSchema.fromJson,
-  'SynonymSetDeleteSchema/SynonymSetDeleteSchema':
-      SynonymSetDeleteSchema.fromJson,
-  'SynonymItemDeleteSchema/SynonymItemDeleteSchema':
-      SynonymItemDeleteSchema.fromJson,
-  'CurationSetSchema/CurationSetSchema': CurationSetSchema.fromJson,
-  'CurationSetsListEntrySchema/CurationSetSchema':
-      CurationSetsListEntrySchema.fromJson,
-  'CurationObjectSchema/CurationItemSchema': CurationObjectSchema.fromJson,
-  'CurationSetDeleteResponseSchema/CurationSetDeleteSchema':
-      CurationSetDeleteResponseSchema.fromJson,
-  'CurationItemDeleteResponseSchema/CurationItemDeleteSchema':
-      CurationItemDeleteResponseSchema.fromJson,
-  'ConversationModelSchema/ConversationModelSchema':
-      ConversationModelSchema.fromJson,
-  'ConversationModelCreateSchema/ConversationModelSchema':
-      ConversationModelCreateSchema.fromJson,
-  'NLSearchModelSchema/NLSearchModelSchema': NLSearchModelSchema.fromJson,
-  'NLSearchModelDeleteSchema/NLSearchModelDeleteSchema':
-      NLSearchModelDeleteSchema.fromJson,
-  'AnalyticsRuleSchema/AnalyticsRule': AnalyticsRuleSchema.fromJson,
-  'AnalyticsStatus/AnalyticsStatus': AnalyticsStatus.fromJson,
-  'AnalyticsEventCreateResponse/AnalyticsEventCreateResponse':
-      AnalyticsEventCreateResponse.fromJson,
-  'AnalyticsEventsRetrieveSchema/AnalyticsEventsResponse':
-      AnalyticsEventsRetrieveSchema.fromJson,
-  'StopwordSchema/StopwordsSetRetrieveSchema': StopwordSchema.fromJson,
-  'StopwordSchema/StopwordsSetSchema': StopwordSchema.fromJson,
-  'StopwordDeleteSchema/deleteStopwordsSet': StopwordDeleteSchema.fromJson,
-  'StopwordsRetrieveSchema/StopwordsSetsRetrieveAllSchema':
-      StopwordsRetrieveSchema.fromJson,
-  'StemmingDictionarySchema/StemmingDictionary':
-      StemmingDictionarySchema.fromJson,
-  'StemmingDictionariesRetrieveSchema/listStemmingDictionaries':
-      StemmingDictionariesRetrieveSchema.fromJson,
-};
+/// A response model, and the spec response it is parsed from: a named
+/// [schema], or the inline response of an operation.
+class Read<T> {
+  final T Function(Map<String, dynamic>) parse;
+  final SpecSchema? schema;
+  final Op? response;
+
+  const Read(this.parse, {this.schema, this.response})
+      : assert((schema == null) != (response == null),
+            'Give either schema or response.');
+
+  /// `DartClass/SpecSchema`, or `DartClass/operationId`: how the allowlist
+  /// and test names refer to this check.
+  String get id => '$T/${schema?.name ?? response!.name}';
+}
+
+/// The response models whose reads are checked. Use `schema:` when the spec
+/// response is a named schema, and `response:` for an inline one.
+final reads = [
+  Read(Field.fromMap, schema: SpecSchema.Field),
+  Read(Schema.fromMap, schema: SpecSchema.CollectionResponse),
+  Read(UpdateSchema.fromMap, schema: SpecSchema.CollectionUpdateSchema),
+  Read(SynonymSetSchema.fromJson, schema: SpecSchema.SynonymSetSchema),
+  Read(SynonymSetRetrieveSchema.fromJson, schema: SpecSchema.SynonymSetSchema),
+  Read(SynonymSetCreateSchema.fromJson, schema: SpecSchema.SynonymSetSchema),
+  Read(SynonymItemSchema.fromJson, schema: SpecSchema.SynonymItemSchema),
+  Read(SynonymSetDeleteSchema.fromJson,
+      schema: SpecSchema.SynonymSetDeleteSchema),
+  Read(SynonymItemDeleteSchema.fromJson,
+      schema: SpecSchema.SynonymItemDeleteSchema),
+  Read(CurationSetSchema.fromJson, schema: SpecSchema.CurationSetSchema),
+  Read(CurationSetsListEntrySchema.fromJson,
+      schema: SpecSchema.CurationSetSchema),
+  Read(CurationObjectSchema.fromJson, schema: SpecSchema.CurationItemSchema),
+  Read(CurationSetDeleteResponseSchema.fromJson,
+      schema: SpecSchema.CurationSetDeleteSchema),
+  Read(CurationItemDeleteResponseSchema.fromJson,
+      schema: SpecSchema.CurationItemDeleteSchema),
+  Read(ConversationModelSchema.fromJson,
+      schema: SpecSchema.ConversationModelSchema),
+  Read(ConversationModelCreateSchema.fromJson,
+      schema: SpecSchema.ConversationModelSchema),
+  Read(NLSearchModelSchema.fromJson, schema: SpecSchema.NLSearchModelSchema),
+  Read(NLSearchModelDeleteSchema.fromJson,
+      schema: SpecSchema.NLSearchModelDeleteSchema),
+  Read(AnalyticsRuleSchema.fromJson, schema: SpecSchema.AnalyticsRule),
+  Read(AnalyticsStatus.fromJson, schema: SpecSchema.AnalyticsStatus),
+  Read(AnalyticsEventCreateResponse.fromJson,
+      schema: SpecSchema.AnalyticsEventCreateResponse),
+  Read(AnalyticsEventsRetrieveSchema.fromJson,
+      schema: SpecSchema.AnalyticsEventsResponse),
+  Read(StopwordSchema.fromJson, schema: SpecSchema.StopwordsSetRetrieveSchema),
+  Read(StopwordSchema.fromJson, schema: SpecSchema.StopwordsSetSchema),
+  Read(StopwordDeleteSchema.fromJson, response: Op.deleteStopwordsSet),
+  Read(StopwordsRetrieveSchema.fromJson,
+      schema: SpecSchema.StopwordsSetsRetrieveAllSchema),
+  Read(StemmingDictionarySchema.fromJson,
+      schema: SpecSchema.StemmingDictionary),
+  Read(StemmingDictionariesRetrieveSchema.fromJson,
+      response: Op.listStemmingDictionaries),
+];
 
 /// Operations whose JSON response the client returns as a plain `Map` or
 /// `List`, so there is no model whose reads could be checked.
