@@ -47,12 +47,17 @@ class Operation {
   Map<String, dynamic>? get requestSchema => definition['requestBody']
       ?['content']?['application/json']?['schema'] as Map<String, dynamic>?;
 
-  /// The JSON schema of the first 2xx response, if it has one.
+  /// The JSON schema of the first 2xx response, if it has one. Null too when
+  /// the spec lists no 2xx response, as there is then no model to check.
   Map<String, dynamic>? get responseSchema {
-    final responses = definition['responses'] as Map<String, dynamic>;
-    final ok = responses.entries.firstWhere((e) => e.key.startsWith('2'));
-    return ok.value['content']?['application/json']?['schema']
-        as Map<String, dynamic>?;
+    final responses = definition['responses'] as Map<String, dynamic>? ?? {};
+    for (final MapEntry(:key, :value) in responses.entries) {
+      if (key.startsWith('2')) {
+        return value['content']?['application/json']?['schema']
+            as Map<String, dynamic>?;
+      }
+    }
+    return null;
   }
 
   String samplePath(Spec spec) =>
