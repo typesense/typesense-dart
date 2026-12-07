@@ -125,7 +125,7 @@ class Spec {
         own.any((o) => o['name'] == p['name'] && o['in'] == p['in']);
     return [
       for (final p in (pathLevel as List?) ?? [])
-        if (!overridden(_param(p))) _param(p),
+        if (_param(p) case final shared when !overridden(shared)) shared,
       ...own,
     ];
   }
