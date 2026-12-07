@@ -73,22 +73,35 @@ class Allowlist {
       final fixed = allowed.difference(gaps);
       final (:problem, :fix) = _sections[section]!;
 
-      if (added.isNotEmpty) {
-        final keys = section == 'operations' ? '' : ': ${_list(added)}';
-        problems.add('${label ?? id} $problem$keys\n'
-            '  To fix: ${fix.replaceAll('{schema}', schema ?? '?')}.\n'
-            '  To leave it open, put this in $path, with a comment saying '
-            'why:\n${_entry(section, id, allowed.union(added))}');
-      }
-      if (fixed.isNotEmpty) {
-        final remaining = allowed.difference(fixed);
-        problems.add('${label ?? id} '
-            '${section == 'operations' ? 'now has a client call' : 'has '
-                'closed these $section gaps: ${_list(fixed)}'}\n'
-            '${remaining.isEmpty ? '  Delete its entry from $section in '
-                '$path.' : '  Change its entry in $path to:\n'
-                '${_entry(section, id, remaining)}'}');
-      }
+      if (added.isEmpty && fixed.isEmpty) continue;
+
+      final name = label ?? id;
+      final lines = [
+        if (added.isNotEmpty) ...[
+          '$name $problem'
+              '${section == 'operations' ? '' : ': ${_list(added)}'}',
+          '  To fix: ${fix.replaceAll('{schema}', schema ?? '?')}.',
+        ],
+        if (fixed.isNotEmpty)
+          section == 'operations'
+              ? '$name now has a client call.'
+              : '$name has closed these $section gaps: ${_list(fixed)}',
+        // One entry, matching exactly the gaps found, whichever way they
+        // changed.
+        if (gaps.isEmpty)
+          '  Delete its entry from $section in $path.'
+        else ...[
+          switch ((added.isEmpty, allowed.isEmpty)) {
+            (true, _) => '  Change its entry in $path to:',
+            (false, true) => '  To leave it open, put this in $path, with a '
+                'comment saying why:',
+            (false, false) => '  To leave the new gaps open, change its entry '
+                'in $path to this, with a comment saying why:',
+          },
+          _entry(section, id, gaps),
+        ],
+      ];
+      problems.add(lines.join('\n'));
     }
     if (problems.isNotEmpty) fail(problems.join('\n\n'));
   }
