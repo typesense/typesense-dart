@@ -49,13 +49,16 @@ void main() {
   final allowlist = Allowlist.load(_allowlistPath);
 
   // Spec schemas that have their own read check, so other read checks do not
-  // descend into them and report the same gap twice.
+  // descend into them and report the same gap twice. A check with an `at:`
+  // path covers only the nested object it names, collected in `checkedInline`
+  // below, not the schema or response it starts from.
+  final topLevelReads = reads.where((read) => read.at == null);
   final checkedSchemas = {
-    for (final read in reads)
+    for (final read in topLevelReads)
       if (read.schema case final schema?) schema.name,
   };
   final checkedResponses = {
-    for (final read in reads)
+    for (final read in topLevelReads)
       if (read.response case final op?) op,
   };
   final operations = {for (final op in spec.operations) op.id: op};
