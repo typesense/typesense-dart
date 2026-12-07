@@ -169,7 +169,7 @@ class Spec {
       final properties =
           resolve(current)['properties'] as Map<String, dynamic>?;
       current = properties?[name] as Map<String, dynamic>? ??
-          (throw ArgumentError('No property "$name" in "$path"'));
+          (throw ArgumentError('no property "$name"'));
       if (segment.endsWith('[]')) {
         current = resolve(current)['items'] as Map<String, dynamic>;
       }

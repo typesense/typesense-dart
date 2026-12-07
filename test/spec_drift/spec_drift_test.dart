@@ -69,16 +69,29 @@ void main() {
           fail('${read.id}: ${op.name} has no JSON response to read.'),
       _ => throw StateError('unreachable'),
     };
-    return read.at == null ? base : spec.at(base, read.at!);
+    if (read.at case final at?) {
+      try {
+        return spec.at(base, at);
+      } on ArgumentError catch (e) {
+        fail('${read.id}: the spec has no "$at" here (${e.message}). '
+            'Update or remove its `at:` path in `reads` in registry.dart.');
+      }
+    }
+    return base;
   }
 
   // Inline schemas with their own read check, by identity: the same object
-  // wherever the spec reaches it from.
-  final checkedInline = Set<Map<String, dynamic>>.identity()
-    ..addAll([
-      for (final read in reads)
-        if (read.at != null) readSchema(read)
-    ]);
+  // wherever the spec reaches it from. A check whose target is missing is
+  // left out here, and fails on its own in `model reads`, so one stale entry
+  // does not stop the file from loading.
+  final checkedInline = Set<Map<String, dynamic>>.identity();
+  for (final read in reads.where((read) => read.at != null)) {
+    try {
+      checkedInline.add(readSchema(read));
+    } on TestFailure {
+      // Reported by the read's own test.
+    }
+  }
   bool checkedElsewhere(Map<String, dynamic> schema) =>
       checkedSchemas.contains(Spec.refName(schema)) ||
       checkedInline.contains(schema);
