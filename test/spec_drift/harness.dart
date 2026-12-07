@@ -24,7 +24,8 @@ Future<http.Request> send(Spec spec, Operation op, Call call,
         client: MockClient((request) async {
           sent ??= request;
           return http.Response(
-            responseBodies[op.id] ?? json.encode(op.sampleResponse(spec)),
+            responseBodies[Op.values.asNameMap()[op.id]] ??
+                json.encode(op.sampleResponse(spec)),
             200,
             headers: {'content-type': 'application/json'},
           );

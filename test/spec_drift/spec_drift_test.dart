@@ -20,6 +20,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
@@ -31,6 +32,8 @@ import 'spec.dart';
 
 const _specPath = 'test/fixtures/openapi.yml';
 const _allowlistPath = 'test/spec_drift/allowlist.yaml';
+
+final _ops = Op.values.asNameMap();
 
 String _specName(String checkId) => checkId.split('/').last;
 
@@ -60,7 +63,7 @@ void main() {
 
   group('operations', () {
     for (final op in spec.operations) {
-      final call = calls[op.id];
+      final call = calls[_ops[op.id]];
       test(op.id, () async {
         if (call == null) {
           allowlist.expectGaps(
@@ -85,7 +88,7 @@ void main() {
 
   group('query params', () {
     for (final op in spec.operations) {
-      final call = calls[op.id];
+      final call = calls[_ops[op.id]];
       if (call == null) continue;
 
       // Runs for operations without query params too, so a call that sends
@@ -111,7 +114,7 @@ void main() {
 
   group('request bodies', () {
     for (final op in spec.operations) {
-      final call = calls[op.id];
+      final call = calls[_ops[op.id]];
       final schema = op.requestSchema;
       if (call == null || schema == null) continue;
 
@@ -156,11 +159,11 @@ void main() {
     final unchecked = <String, String>{}, wronglyUntyped = <String>{};
     for (final op in spec.operations) {
       final schema = op.responseSchema;
-      if (!calls.containsKey(op.id) || schema == null) continue;
+      if (!calls.containsKey(_ops[op.id]) || schema == null) continue;
       final model = spec.modelName(schema);
       final checked =
           checkedSchemas.contains(model) || checkedSchemas.contains(op.id);
-      if (untypedResponses.contains(op.id)) {
+      if (untypedResponses.contains(_ops[op.id])) {
         if (checked) wronglyUntyped.add(op.id);
       } else if (!checked) {
         unchecked[op.id] = model ?? 'an inline schema';
@@ -180,22 +183,25 @@ void main() {
             '`untypedResponses` in registry.dart: $unknown');
   });
 
-  test('every call names a spec operation', () {
-    final removed = calls.keys.toSet()
-      ..removeAll(spec.operations.map((op) => op.id));
-    expect(removed, isEmpty,
-        reason: 'The spec no longer has these operations. Deprecate or remove '
-            'the client methods, and their entries in `calls` in '
-            'registry.dart: $removed');
+  test('the Op enum matches the spec', () {
+    final ids = spec.operations.map((op) => op.id).toList();
+    final source = File(_specPath).readAsLinesSync().first;
+    final sha = RegExp(r'[0-9a-f]{40}').firstMatch(source)?[0] ?? '<commit>';
+    expect(Op.values.map((op) => op.name).toList(), ids,
+        reason: 'operations.g.dart does not match the spec. Regenerate it '
+            'with `dart run tool/update_spec.dart $sha`. Then fix any '
+            'compile errors in registry.dart: they point at calls for '
+            'operations the spec no longer has.');
   });
 
   test('allowlist names only known operations and models', () {
+    final implemented = calls.keys.map((op) => op.name).toSet();
     final known = {
       'operations': spec.operations.map((op) => op.id).toSet(),
-      'query_params': calls.keys.toSet(),
-      'query_extras': calls.keys.toSet(),
-      'request_missing': calls.keys.toSet(),
-      'request_extras': calls.keys.toSet(),
+      'query_params': implemented,
+      'query_extras': implemented,
+      'request_missing': implemented,
+      'request_extras': implemented,
       'model_reads': reads.keys.toSet(),
     };
     for (final MapEntry(key: section, value: entries)

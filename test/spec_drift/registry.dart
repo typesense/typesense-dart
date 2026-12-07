@@ -1,10 +1,15 @@
 /// What the drift test needs to know about the client that the spec cannot
-/// tell it: which call reaches each operation, and which models read and
-/// write which schemas. This is the file to edit when you add an endpoint or a
-/// model. See CONTRIBUTING.md.
+/// tell it: which call reaches each operation, and which model parses each
+/// response. This is the file to edit when you add an endpoint or a model.
+/// Operations are values of [Op], generated from the spec. See
+/// CONTRIBUTING.md.
 library;
 
 import 'package:typesense/typesense.dart';
+
+import 'operations.g.dart';
+
+export 'operations.g.dart';
 
 /// How a caller reaches each spec operation through the client.
 ///
@@ -16,168 +21,169 @@ import 'package:typesense/typesense.dart';
 typedef Call = Future<Object?> Function(
     Client client, Map<String, dynamic> query, dynamic body);
 
-final Map<String, Call> calls = {
+final Map<Op, Call> calls = {
   // Collections
-  'getCollections': (c, q, b) => c.collections.retrieve(),
-  'createCollection': (c, q, b) => c.collections.create(Schema.fromMap(b)),
-  'getCollection': (c, q, b) => c.collection('collectionName').retrieve(),
-  'updateCollection': (c, q, b) =>
+  Op.getCollections: (c, q, b) => c.collections.retrieve(),
+  Op.createCollection: (c, q, b) => c.collections.create(Schema.fromMap(b)),
+  Op.getCollection: (c, q, b) => c.collection('collectionName').retrieve(),
+  Op.updateCollection: (c, q, b) =>
       c.collection('collectionName').update(UpdateSchema.fromMap(b)),
-  'deleteCollection': (c, q, b) => c.collection('collectionName').delete(),
+  Op.deleteCollection: (c, q, b) => c.collection('collectionName').delete(),
 
   // Documents
-  'indexDocument': (c, q, b) =>
+  Op.indexDocument: (c, q, b) =>
       c.collection('collectionName').documents.create(b, options: q),
-  'updateDocuments': (c, q, b) =>
+  Op.updateDocuments: (c, q, b) =>
       c.collection('collectionName').documents.updateByFilter(b, q),
-  'deleteDocuments': (c, q, b) => c
+  Op.deleteDocuments: (c, q, b) => c
       .collection('collectionName')
       .documents
       .delete(q.map((key, value) => MapEntry(key, '$value'))),
-  'searchCollection': (c, q, b) =>
+  Op.searchCollection: (c, q, b) =>
       c.collection('collectionName').documents.search(q),
-  'exportDocuments': (c, q, b) =>
+  Op.exportDocuments: (c, q, b) =>
       c.collection('collectionName').documents.exportJSONL(queryParams: q),
-  'importDocuments': (c, q, b) =>
+  Op.importDocuments: (c, q, b) =>
       c.collection('collectionName').documents.importJSONL('{}', options: q),
-  'getDocument': (c, q, b) =>
+  Op.getDocument: (c, q, b) =>
       c.collection('collectionName').document('documentId').retrieve(),
-  'updateDocument': (c, q, b) => c
+  Op.updateDocument: (c, q, b) => c
       .collection('collectionName')
       .document('documentId')
       .update(b, options: q),
-  'deleteDocument': (c, q, b) =>
+  Op.deleteDocument: (c, q, b) =>
       c.collection('collectionName').document('documentId').delete(),
-  'multiSearch': (c, q, b) => c.multiSearch
+  Op.multiSearch: (c, q, b) => c.multiSearch
       .perform(b, queryParams: q.map((key, value) => MapEntry(key, '$value'))),
 
   // Synonym sets
-  'retrieveSynonymSets': (c, q, b) => c.synonymSets.retrieve(),
-  'retrieveSynonymSet': (c, q, b) => c.synonymSet('synonymSetName').retrieve(),
-  'upsertSynonymSet': (c, q, b) =>
+  Op.retrieveSynonymSets: (c, q, b) => c.synonymSets.retrieve(),
+  Op.retrieveSynonymSet: (c, q, b) => c.synonymSet('synonymSetName').retrieve(),
+  Op.upsertSynonymSet: (c, q, b) =>
       c.synonymSet('synonymSetName').upsert(SynonymSetCreateSchema.fromJson(b)),
-  'deleteSynonymSet': (c, q, b) => c.synonymSet('synonymSetName').delete(),
-  'retrieveSynonymSetItems': (c, q, b) =>
+  Op.deleteSynonymSet: (c, q, b) => c.synonymSet('synonymSetName').delete(),
+  Op.retrieveSynonymSetItems: (c, q, b) =>
       c.synonymSet('synonymSetName').items().retrieve(),
-  'retrieveSynonymSetItem': (c, q, b) =>
+  Op.retrieveSynonymSetItem: (c, q, b) =>
       c.synonymSet('synonymSetName').item('itemId').retrieve(),
-  'upsertSynonymSetItem': (c, q, b) => c
+  Op.upsertSynonymSetItem: (c, q, b) => c
       .synonymSet('synonymSetName')
       .item('itemId')
       .upsert(SynonymItemSchema.fromJson({...b, 'id': 'itemId'})),
-  'deleteSynonymSetItem': (c, q, b) =>
+  Op.deleteSynonymSetItem: (c, q, b) =>
       c.synonymSet('synonymSetName').item('itemId').delete(),
 
   // Curation sets
-  'retrieveCurationSets': (c, q, b) => c.curationSets.retrieve(),
-  'retrieveCurationSet': (c, q, b) =>
+  Op.retrieveCurationSets: (c, q, b) => c.curationSets.retrieve(),
+  Op.retrieveCurationSet: (c, q, b) =>
       c.curationSet('curationSetName').retrieve(),
-  'upsertCurationSet': (c, q, b) =>
+  Op.upsertCurationSet: (c, q, b) =>
       c.curationSet('curationSetName').upsert(_curationSetUpsert(b)),
-  'deleteCurationSet': (c, q, b) => c.curationSet('curationSetName').delete(),
-  'retrieveCurationSetItems': (c, q, b) =>
+  Op.deleteCurationSet: (c, q, b) => c.curationSet('curationSetName').delete(),
+  Op.retrieveCurationSetItems: (c, q, b) =>
       c.curationSet('curationSetName').items().retrieve(),
-  'retrieveCurationSetItem': (c, q, b) =>
+  Op.retrieveCurationSetItem: (c, q, b) =>
       c.curationSet('curationSetName').item('itemId').retrieve(),
-  'upsertCurationSetItem': (c, q, b) => c
+  Op.upsertCurationSetItem: (c, q, b) => c
       .curationSet('curationSetName')
       .item('itemId')
       .upsert(CurationObjectSchema.fromJson(b)),
-  'deleteCurationSetItem': (c, q, b) =>
+  Op.deleteCurationSetItem: (c, q, b) =>
       c.curationSet('curationSetName').item('itemId').delete(),
 
   // Conversation models
-  'retrieveAllConversationModels': (c, q, b) =>
+  Op.retrieveAllConversationModels: (c, q, b) =>
       c.conversationsModels.retrieve(),
-  'createConversationModel': (c, q, b) =>
+  Op.createConversationModel: (c, q, b) =>
       c.conversationsModels.create(ConversationModelCreateSchema.fromJson(b)),
-  'retrieveConversationModel': (c, q, b) =>
+  Op.retrieveConversationModel: (c, q, b) =>
       c.conversationModel('modelId').retrieve(),
-  'updateConversationModel': (c, q, b) => c
+  Op.updateConversationModel: (c, q, b) => c
       .conversationModel('modelId')
       .update(ConversationModelCreateSchema.fromJson(b)),
-  'deleteConversationModel': (c, q, b) =>
+  Op.deleteConversationModel: (c, q, b) =>
       c.conversationModel('modelId').delete(),
 
   // Keys
-  'getKeys': (c, q, b) => c.keys.retrieve(),
-  'createKey': (c, q, b) => c.keys.create(b),
-  'getKey': (c, q, b) => c.key(1).retrieve(),
-  'deleteKey': (c, q, b) => c.key(1).delete(),
+  Op.getKeys: (c, q, b) => c.keys.retrieve(),
+  Op.createKey: (c, q, b) => c.keys.create(b),
+  Op.getKey: (c, q, b) => c.key(1).retrieve(),
+  Op.deleteKey: (c, q, b) => c.key(1).delete(),
 
   // Aliases
-  'getAliases': (c, q, b) => c.aliases.retrieve(),
-  'upsertAlias': (c, q, b) =>
+  Op.getAliases: (c, q, b) => c.aliases.retrieve(),
+  Op.upsertAlias: (c, q, b) =>
       c.aliases.upsert('aliasName', Map<String, String>.from(b)),
-  'getAlias': (c, q, b) => c.alias('aliasName').retrieve(),
-  'deleteAlias': (c, q, b) => c.alias('aliasName').delete(),
+  Op.getAlias: (c, q, b) => c.alias('aliasName').retrieve(),
+  Op.deleteAlias: (c, q, b) => c.alias('aliasName').delete(),
 
   // Cluster
-  'debug': (c, q, b) => c.debug.retrieve(),
-  'health': (c, q, b) => c.health.retrieve(),
-  'retrieveMetrics': (c, q, b) => c.metrics.retrieve(),
-  'retrieveAPIStats': (c, q, b) => c.stats.retrieve(),
-  'takeSnapshot': (c, q, b) =>
+  Op.debug: (c, q, b) => c.debug.retrieve(),
+  Op.health: (c, q, b) => c.health.retrieve(),
+  Op.retrieveMetrics: (c, q, b) => c.metrics.retrieve(),
+  Op.retrieveAPIStats: (c, q, b) => c.stats.retrieve(),
+  Op.takeSnapshot: (c, q, b) =>
       c.operations.createSnapshot(q['snapshot_path'] as String),
-  'vote': (c, q, b) => c.operations.initLeaderElection(),
-  'toggleSlowRequestLog': (c, q, b) => c.operations.toggleSlowRequestLog(
+  Op.vote: (c, q, b) => c.operations.initLeaderElection(),
+  Op.toggleSlowRequestLog: (c, q, b) => c.operations.toggleSlowRequestLog(
       Duration(milliseconds: b['log-slow-requests-time-ms'] as int)),
 
   // Analytics
-  'createAnalyticsEvent': (c, q, b) =>
+  Op.createAnalyticsEvent: (c, q, b) =>
       c.analytics.events().create(_analyticsEvent(b)),
-  'getAnalyticsEvents': (c, q, b) => c.analytics.events().retrieve(
+  Op.getAnalyticsEvents: (c, q, b) => c.analytics.events().retrieve(
         userId: q['user_id'] as String,
         name: q['name'] as String,
         n: q['n'] as int,
       ),
-  'flushAnalytics': (c, q, b) => c.analytics.events().flush(),
-  'getAnalyticsStatus': (c, q, b) => c.analytics.events().status(),
-  'createAnalyticsRule': (c, q, b) =>
+  Op.flushAnalytics: (c, q, b) => c.analytics.events().flush(),
+  Op.getAnalyticsStatus: (c, q, b) => c.analytics.events().status(),
+  Op.createAnalyticsRule: (c, q, b) =>
       c.analytics.rules().create(AnalyticsRuleCreateSchema.fromJson(b)),
-  'retrieveAnalyticsRules': (c, q, b) =>
+  Op.retrieveAnalyticsRules: (c, q, b) =>
       c.analytics.rules().retrieve(ruleTag: q['rule_tag'] as String?),
-  'upsertAnalyticsRule': (c, q, b) =>
+  Op.upsertAnalyticsRule: (c, q, b) =>
       c.analytics.rules().upsert('ruleName', _analyticsRuleUpsert(b)),
-  'retrieveAnalyticsRule': (c, q, b) => c.analytics.rule('ruleName').retrieve(),
-  'deleteAnalyticsRule': (c, q, b) => c.analytics.rule('ruleName').delete(),
+  Op.retrieveAnalyticsRule: (c, q, b) =>
+      c.analytics.rule('ruleName').retrieve(),
+  Op.deleteAnalyticsRule: (c, q, b) => c.analytics.rule('ruleName').delete(),
 
   // Stopwords
-  'retrieveStopwordsSets': (c, q, b) => c.stopwords.retrieve(),
-  'upsertStopwordsSet': (c, q, b) =>
+  Op.retrieveStopwordsSets: (c, q, b) => c.stopwords.retrieve(),
+  Op.upsertStopwordsSet: (c, q, b) =>
       c.stopwords.upsert('setId', _stopwordCreate(b)),
-  'retrieveStopwordsSet': (c, q, b) => c.stopword('setId').retrieve(),
-  'deleteStopwordsSet': (c, q, b) => c.stopword('setId').delete(),
+  Op.retrieveStopwordsSet: (c, q, b) => c.stopword('setId').retrieve(),
+  Op.deleteStopwordsSet: (c, q, b) => c.stopword('setId').delete(),
 
   // Presets
-  'retrieveAllPresets': (c, q, b) => c.presets.retrieve(),
-  'retrievePreset': (c, q, b) => c.preset('presetId').retrieve(),
-  'upsertPreset': (c, q, b) => c.presets.upsert('presetId', b),
-  'deletePreset': (c, q, b) => c.preset('presetId').delete(),
+  Op.retrieveAllPresets: (c, q, b) => c.presets.retrieve(),
+  Op.retrievePreset: (c, q, b) => c.preset('presetId').retrieve(),
+  Op.upsertPreset: (c, q, b) => c.presets.upsert('presetId', b),
+  Op.deletePreset: (c, q, b) => c.preset('presetId').delete(),
 
   // Stemming
-  'listStemmingDictionaries': (c, q, b) => c.stemming.dictionaries.retrieve(),
-  'getStemmingDictionary': (c, q, b) =>
+  Op.listStemmingDictionaries: (c, q, b) => c.stemming.dictionaries.retrieve(),
+  Op.getStemmingDictionary: (c, q, b) =>
       c.stemming.dictionary('dictionaryId').retrieve(),
-  'importStemmingDictionary': (c, q, b) =>
+  Op.importStemmingDictionary: (c, q, b) =>
       c.stemming.dictionaries.upsertRaw(q['id'] as String, '{}'),
 
   // Natural language search models
-  'retrieveAllNLSearchModels': (c, q, b) => c.nlSearchModels.retrieve(),
-  'createNLSearchModel': (c, q, b) =>
+  Op.retrieveAllNLSearchModels: (c, q, b) => c.nlSearchModels.retrieve(),
+  Op.createNLSearchModel: (c, q, b) =>
       c.nlSearchModels.create(NLSearchModelCreateSchema.fromJson(b)),
-  'retrieveNLSearchModel': (c, q, b) => c.nlSearchModel('modelId').retrieve(),
-  'updateNLSearchModel': (c, q, b) =>
+  Op.retrieveNLSearchModel: (c, q, b) => c.nlSearchModel('modelId').retrieve(),
+  Op.updateNLSearchModel: (c, q, b) =>
       c.nlSearchModel('modelId').update(NLSearchModelUpdateSchema.fromJson(b)),
-  'deleteNLSearchModel': (c, q, b) => c.nlSearchModel('modelId').delete(),
+  Op.deleteNLSearchModel: (c, q, b) => c.nlSearchModel('modelId').delete(),
 };
 
 /// Response bodies for operations whose spec response is not JSON, or whose
 /// sample the client cannot parse.
-const Map<String, String> responseBodies = {
-  'exportDocuments': '{}',
-  'importDocuments': '{"success": true}',
-  'importStemmingDictionary': '{"word": "x", "root": "x"}',
+const Map<Op, String> responseBodies = {
+  Op.exportDocuments: '{}',
+  Op.importDocuments: '{"success": true}',
+  Op.importStemmingDictionary: '{"word": "x", "root": "x"}',
 };
 
 // Request models that have no `fromJson`, built from a spec sample the way a
@@ -266,18 +272,18 @@ final Map<String, void Function(Map<String, dynamic>)> reads = {
 
 /// Operations whose JSON response the client returns as a plain `Map` or
 /// `List`, so there is no model whose reads could be checked.
-const Set<String> untypedResponses = {
+const Set<Op> untypedResponses = {
   // Documents and search
-  'indexDocument', 'updateDocuments', 'deleteDocuments', 'searchCollection',
-  'getDocument', 'updateDocument', 'deleteDocument', 'multiSearch',
+  Op.indexDocument, Op.updateDocuments, Op.deleteDocuments, Op.searchCollection,
+  Op.getDocument, Op.updateDocument, Op.deleteDocument, Op.multiSearch,
   // Keys and aliases
-  'getKeys', 'createKey', 'getKey', 'deleteKey',
-  'getAliases', 'upsertAlias', 'getAlias', 'deleteAlias',
+  Op.getKeys, Op.createKey, Op.getKey, Op.deleteKey,
+  Op.getAliases, Op.upsertAlias, Op.getAlias, Op.deleteAlias,
   // Cluster
-  'debug', 'health', 'retrieveMetrics', 'retrieveAPIStats',
-  'takeSnapshot', 'vote', 'toggleSlowRequestLog',
+  Op.debug, Op.health, Op.retrieveMetrics, Op.retrieveAPIStats,
+  Op.takeSnapshot, Op.vote, Op.toggleSlowRequestLog,
   // Presets
-  'retrieveAllPresets', 'retrievePreset', 'upsertPreset', 'deletePreset',
+  Op.retrieveAllPresets, Op.retrievePreset, Op.upsertPreset, Op.deletePreset,
 };
 
 /// Sample values the generic ones would make invalid for the client, by
