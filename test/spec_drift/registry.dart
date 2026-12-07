@@ -223,23 +223,31 @@ StopwordCreateSchema _stopwordCreate(Map<String, dynamic> json) =>
     );
 
 /// A response model, and the spec response it is parsed from: a named
-/// [schema], or the inline response of an operation.
+/// [schema], or the inline response of an operation. [at] narrows that to an
+/// inline object inside it, such as `params` or `events[]`.
 class Read<T> {
   final T Function(Map<String, dynamic>) parse;
   final SpecSchema? schema;
   final Op? response;
+  final String? at;
 
-  const Read(this.parse, {this.schema, this.response})
+  const Read(this.parse, {this.schema, this.response, this.at})
       : assert((schema == null) != (response == null),
             'Give either schema or response.');
 
-  /// `DartClass/SpecSchema`, or `DartClass/operationId`: how the allowlist
-  /// and test names refer to this check.
-  String get id => '$T/${schema?.name ?? response!.name}';
+  /// `DartClass/SpecSchema`, `DartClass/operationId`, or either with `.at`
+  /// appended: how the allowlist and test names refer to this check.
+  String get id =>
+      '$T/${schema?.name ?? response!.name}${at == null ? '' : '.$at'}';
 }
 
 /// The response models whose reads are checked. Use `schema:` when the spec
 /// response is a named schema, and `response:` for an inline one.
+///
+/// A model that copies a nested object (`Map<String, dynamic>.from(...)`)
+/// before parsing it hides those reads from the check, so the model that
+/// parses the copy needs its own entry here, with `at:` if the nested object
+/// is inline.
 final reads = [
   Read(Field.fromMap, schema: SpecSchema.Field),
   Read(Schema.fromMap, schema: SpecSchema.CollectionResponse),
@@ -282,6 +290,23 @@ final reads = [
       schema: SpecSchema.StemmingDictionary),
   Read(StemmingDictionariesRetrieveSchema.fromJson,
       response: Op.listStemmingDictionaries),
+  // Nested objects their parent models copy before parsing.
+  Read(CurationObjectSchema.fromJson,
+      schema: SpecSchema.CurationItemCreateSchema),
+  Read(CurationRuleSchema.fromJson, schema: SpecSchema.CurationRule),
+  Read(CurationIncludeSchema.fromJson, schema: SpecSchema.CurationInclude),
+  Read(CurationExcludeSchema.fromJson, schema: SpecSchema.CurationExclude),
+  Read(CurationDiversitySchema.fromJson,
+      schema: SpecSchema.CurationItemCreateSchema, at: 'diversity'),
+  Read(CurationDiversitySimilarityMetricSchema.fromJson,
+      schema: SpecSchema.CurationItemCreateSchema,
+      at: 'diversity.similarity_metric[]'),
+  Read(AnalyticsRuleParams.fromJson,
+      schema: SpecSchema.AnalyticsRuleCreate, at: 'params'),
+  Read(AnalyticsEventItemSchema.fromJson,
+      schema: SpecSchema.AnalyticsEventsResponse, at: 'events[]'),
+  Read(StemmingDictionaryCreateSchema.fromJson,
+      schema: SpecSchema.StemmingDictionary, at: 'words[]'),
 ];
 
 /// Operations whose JSON response the client returns as a plain `Map` or

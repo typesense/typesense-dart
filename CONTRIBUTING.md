@@ -92,7 +92,11 @@ An entry in `reads` pairs a response model's parser with the spec response it pa
 ```dart
 Read(StopwordSchema.fromJson, schema: SpecSchema.StopwordsSetSchema),
 Read(StopwordDeleteSchema.fromJson, response: Op.deleteStopwordsSet),
+Read(AnalyticsRuleParams.fromJson,
+    schema: SpecSchema.AnalyticsRuleCreate, at: 'params'),
 ```
+
+Only `[]` lookups count as reads. If a model copies a nested object with `Map<String, dynamic>.from(...)` before parsing it, the test cannot see what is read from the copy, so give the model that parses the copy its own `Read`. Use `at:` when the nested object has no schema name of its own.
 
 The first line of the spec names the [typesense-api-spec](https://github.com/typesense/typesense-api-spec) commit it came from. To move to a newer spec, run the following. It also regenerates the enums, so a registry entry for an operation or schema the spec dropped or renamed becomes a compile error in `registry.dart`. To regenerate only the enums from the vendored spec, without downloading, pass `--regenerate`.
 

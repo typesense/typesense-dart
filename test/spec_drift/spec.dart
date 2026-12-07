@@ -2,6 +2,10 @@ import 'dart:io';
 
 import 'package:yaml/yaml.dart';
 
+/// Whether [keyPaths] should not descend into [schema], because it has its
+/// own check.
+typedef SkipSchema = bool Function(Map<String, dynamic> schema);
+
 /// One operation of the spec: a method on a path.
 class Operation {
   final String id, method, path;
@@ -119,6 +123,35 @@ class Spec {
         : null;
   }
 
+  /// The schema at [path] inside [schema], written like a gap key: `params`
+  /// for a property, `events[]` for the items of an array property, and
+  /// `a.b` to go deeper. The schema is returned as the spec has it, so an
+  /// inline schema is the same object wherever it is reached from.
+  Map<String, dynamic> at(Map<String, dynamic> schema, String path) {
+    var current = schema;
+    for (final segment in path.split('.')) {
+      final name = segment.replaceAll('[]', '');
+      final properties =
+          resolve(current)['properties'] as Map<String, dynamic>?;
+      current = properties?[name] as Map<String, dynamic>? ??
+          (throw ArgumentError('No property "$name" in "$path"'));
+      if (segment.endsWith('[]')) {
+        current = resolve(current)['items'] as Map<String, dynamic>;
+      }
+    }
+    return current;
+  }
+
+  /// [resolve], and for a `oneOf` or `anyOf`, its first option: the shape
+  /// [sample] fills in, so the key checks compare against the same one.
+  Map<String, dynamic> _shape(dynamic schema) {
+    final resolved = resolve(schema);
+    if (resolved['oneOf'] ?? resolved['anyOf'] case [final first, ...]) {
+      return _shape(first);
+    }
+    return resolved;
+  }
+
   /// Follows `$ref`s and merges `allOf` parts into one schema.
   Map<String, dynamic> resolve(dynamic schema) {
     var current = schema as Map<String, dynamic>;
@@ -179,12 +212,12 @@ class Spec {
   }
 
   /// Every key of [schema], with nested keys as `parent.child` and keys of
-  /// array items as `parent[].child`. Schemas named in [skip] are not
+  /// array items as `parent[].child`. Schemas for which [skip] is true are not
   /// descended into.
   Set<String> keyPaths(Map<String, dynamic> schema,
-      {Set<String> skip = const {}, String prefix = ''}) {
+      {SkipSchema? skip, String prefix = ''}) {
     final paths = <String>{};
-    final properties = resolve(schema)['properties'] as Map<String, dynamic>?;
+    final properties = _shape(schema)['properties'] as Map<String, dynamic>?;
     for (final MapEntry(:key, value: property) in (properties ?? {}).entries) {
       final path = '$prefix$key';
       paths.add(path);
@@ -200,9 +233,9 @@ class Spec {
   /// way as [keyPaths].
   ({Set<String> missing, Set<String> extra}) diffKeys(
       Map<String, dynamic> schema, Map<String, dynamic> json,
-      {Set<String> skip = const {}, String prefix = ''}) {
+      {String prefix = ''}) {
     final missing = <String>{}, extra = <String>{};
-    final properties = resolve(schema)['properties'] as Map<String, dynamic>?;
+    final properties = _shape(schema)['properties'] as Map<String, dynamic>?;
     if (properties == null) return (missing: missing, extra: extra);
 
     for (final MapEntry(:key, value: property) in properties.entries) {
@@ -211,14 +244,13 @@ class Spec {
         missing.add(path);
         continue;
       }
-      final (child, suffix) = _child(property as Map<String, dynamic>, skip);
+      final (child, suffix) = _child(property as Map<String, dynamic>, null);
       final value = json[key];
       final nested = suffix.isEmpty
           ? value
           : (value is List && value.isNotEmpty ? value.first : null);
       if (child != null && nested is Map<String, dynamic>) {
-        final diff =
-            diffKeys(child, nested, skip: skip, prefix: '$path$suffix.');
+        final diff = diffKeys(child, nested, prefix: '$path$suffix.');
         missing.addAll(diff.missing);
         extra.addAll(diff.extra);
       }
@@ -232,15 +264,15 @@ class Spec {
   /// The object schema to descend into for [property], and the path suffix:
   /// `''` for an object, `'[]'` for an array of objects.
   (Map<String, dynamic>?, String) _child(
-      Map<String, dynamic> property, Set<String> skip) {
+      Map<String, dynamic> property, SkipSchema? skip) {
     var suffix = '';
     var target = property;
-    if (resolve(property)['type'] == 'array') {
-      target = resolve(property)['items'] as Map<String, dynamic>;
+    if (_shape(property)['type'] == 'array') {
+      target = _shape(property)['items'] as Map<String, dynamic>;
       suffix = '[]';
     }
-    if (skip.contains(refName(target))) return (null, suffix);
-    final resolved = resolve(target);
+    if (skip?.call(target) ?? false) return (null, suffix);
+    final resolved = _shape(target);
     return resolved['properties'] == null ? (null, suffix) : (resolved, suffix);
   }
 }

@@ -62,12 +62,26 @@ void main() {
 
   // The schema a read check parses: a named spec schema, or the inline
   // response of the operation it names.
-  Map<String, dynamic> readSchema(Read read) => switch (read) {
-        Read(schema: final schema?) => spec.ref(schema.name),
-        Read(response: final op?) => operations[op.name]?.responseSchema ??
-            fail('${read.id}: ${op.name} has no JSON response to read.'),
-        _ => throw StateError('unreachable'),
-      };
+  Map<String, dynamic> readSchema(Read read) {
+    final base = switch (read) {
+      Read(schema: final schema?) => spec.ref(schema.name),
+      Read(response: final op?) => operations[op.name]?.responseSchema ??
+          fail('${read.id}: ${op.name} has no JSON response to read.'),
+      _ => throw StateError('unreachable'),
+    };
+    return read.at == null ? base : spec.at(base, read.at!);
+  }
+
+  // Inline schemas with their own read check, by identity: the same object
+  // wherever the spec reaches it from.
+  final checkedInline = Set<Map<String, dynamic>>.identity()
+    ..addAll([
+      for (final read in reads)
+        if (read.at != null) readSchema(read)
+    ]);
+  bool checkedElsewhere(Map<String, dynamic> schema) =>
+      checkedSchemas.contains(Spec.refName(schema)) ||
+      checkedInline.contains(schema);
 
   group('operations', () {
     for (final op in spec.operations) {
@@ -156,8 +170,9 @@ void main() {
           recorded,
         ));
         allowlist.expectGaps(read.id, {
-          'model_reads': outermost(
-              spec.keyPaths(schema, skip: checkedSchemas).difference(recorded)),
+          'model_reads': outermost(spec
+              .keyPaths(schema, skip: checkedElsewhere)
+              .difference(recorded)),
         });
       });
     }

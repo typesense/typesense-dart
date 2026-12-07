@@ -62,7 +62,14 @@ Set<String> outermost(Set<String> paths) => {
           path,
     };
 
-/// A map that records the keys read from it, and from maps nested in it.
+/// A map that records the keys read from it with `[]`, and from maps nested
+/// in it.
+///
+/// Only a lookup counts as a read. Checking a key with [containsKey], or
+/// iterating the map, as `Map.from` does when a model copies it, reads
+/// nothing. Values handed out by iteration are wrapped too, so lookups on maps
+/// nested inside a copy are still recorded. Lookups on the copy itself cannot
+/// be seen, so a nested schema that a model copies needs its own read check.
 class ReadRecorder extends MapBase<String, dynamic> {
   final Map<String, dynamic> _map;
   final Set<String> _reads;
@@ -73,8 +80,13 @@ class ReadRecorder extends MapBase<String, dynamic> {
   @override
   dynamic operator [](Object? key) {
     if (!_map.containsKey(key)) return null;
+    _reads.add('$_prefix$key');
+    return _wrap(key as String);
+  }
+
+  /// The value of [key], with maps wrapped to record reads under its path.
+  dynamic _wrap(String key) {
     final path = '$_prefix$key';
-    _reads.add(path);
     return switch (_map[key]) {
       Map<String, dynamic> map => ReadRecorder(map, _reads, '$path.'),
       List list => [
@@ -88,10 +100,26 @@ class ReadRecorder extends MapBase<String, dynamic> {
   }
 
   @override
-  bool containsKey(Object? key) {
-    _reads.add('$_prefix$key');
-    return _map.containsKey(key);
+  bool containsKey(Object? key) => _map.containsKey(key);
+
+  @override
+  void forEach(void Function(String key, dynamic value) action) {
+    for (final key in _map.keys) {
+      action(key, _wrap(key));
+    }
   }
+
+  @override
+  Iterable<MapEntry<String, dynamic>> get entries =>
+      _map.keys.map((key) => MapEntry(key, _wrap(key)));
+
+  @override
+  Iterable<dynamic> get values => _map.keys.map(_wrap);
+
+  @override
+  Map<K2, V2> map<K2, V2>(
+          MapEntry<K2, V2> Function(String key, dynamic value) convert) =>
+      Map.fromEntries(entries.map((e) => convert(e.key, e.value)));
 
   @override
   void operator []=(String key, dynamic value) => _map[key] = value;
