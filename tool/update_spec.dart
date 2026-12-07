@@ -22,6 +22,12 @@ const _repo = 'typesense/typesense-api-spec';
 const _output = 'test/fixtures/openapi.yml';
 const _ids = 'test/spec_drift/spec_ids.g.dart';
 
+/// The keys of a path item that are operations. The others, such as
+/// `parameters`, apply to the whole path.
+const _httpMethods = {
+  'get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', //
+};
+
 Future<void> main(List<String> args) async {
   if (args.length > 1) {
     stderr
@@ -65,8 +71,9 @@ String _generateIds(String spec, String sha) {
         in (document['paths'] as YamlMap).entries)
       for (final MapEntry(key: method, value: operation)
           in (methods as YamlMap).entries)
-        '  /// `${'$method'.toUpperCase()} $path`\n'
-            '  ${(operation as YamlMap)['operationId']},',
+        if (_httpMethods.contains(method))
+          '  /// `${'$method'.toUpperCase()} $path`\n'
+              '  ${(operation as YamlMap)['operationId']},',
   ];
   final schemas = [
     for (final name in (document['components']['schemas'] as YamlMap).keys)

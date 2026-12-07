@@ -11,11 +11,11 @@ class Operation {
   final String id, method, path;
   final Map<String, dynamic> definition;
 
-  Operation(this.id, this.method, this.path, this.definition);
+  /// The operation's parameters, with `$ref`s resolved and the path-level
+  /// ones it does not override included.
+  final List<Map<String, dynamic>> _params;
 
-  List<Map<String, dynamic>> get _params =>
-      ((definition['parameters'] as List?) ?? const [])
-          .cast<Map<String, dynamic>>();
+  Operation(this.id, this.method, this.path, this.definition, this._params);
 
   /// Query params as they go over the wire: a param whose schema is an object
   /// is spread into its properties.
@@ -96,14 +96,49 @@ class Spec {
     return {r'$ref': '#/components/schemas/$name'};
   }
 
+  /// The HTTP methods a path item can hold. Its other keys, such as
+  /// `parameters` and `summary`, apply to the path as a whole.
+  static const httpMethods = {
+    'get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', //
+  };
+
   List<Operation> get operations => [
-        for (final MapEntry(key: path, value: methods)
+        for (final MapEntry(key: path, value: item as Map<String, dynamic>)
             in (document['paths'] as Map<String, dynamic>).entries)
-          for (final MapEntry(key: method, value: definition)
-              in (methods as Map<String, dynamic>).entries)
-            Operation(definition['operationId'] as String, method, path,
-                definition as Map<String, dynamic>),
+          for (final MapEntry(key: method, value: definition) in item.entries)
+            if (httpMethods.contains(method))
+              Operation(
+                (definition as Map<String, dynamic>)['operationId'] as String,
+                method,
+                path,
+                definition,
+                _parameters(item['parameters'], definition['parameters']),
+              ),
       ];
+
+  /// [operationLevel] parameters, plus the [pathLevel] ones they do not
+  /// override by name and location, with `$ref`s resolved.
+  List<Map<String, dynamic>> _parameters(
+      dynamic pathLevel, dynamic operationLevel) {
+    final own = [for (final p in (operationLevel as List?) ?? []) _param(p)];
+    bool overridden(Map<String, dynamic> p) =>
+        own.any((o) => o['name'] == p['name'] && o['in'] == p['in']);
+    return [
+      for (final p in (pathLevel as List?) ?? [])
+        if (!overridden(_param(p))) _param(p),
+      ...own,
+    ];
+  }
+
+  Map<String, dynamic> _param(dynamic param) {
+    final map = param as Map<String, dynamic>;
+    final ref = map[r'$ref'] as String?;
+    if (ref == null) return map;
+    final name = ref.split('/').last;
+    return (document['components']?['parameters']?[name]
+            as Map<String, dynamic>?) ??
+        (throw ArgumentError('No parameter "$name" in $path'));
+  }
 
   /// The schema name [schema] refers to, if it is a `$ref`.
   static String? refName(Map<String, dynamic> schema) =>
