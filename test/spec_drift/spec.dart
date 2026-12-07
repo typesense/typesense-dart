@@ -62,7 +62,10 @@ class Operation {
 
   String samplePath(Spec spec) =>
       path.replaceAllMapped(RegExp(r'\{(\w+)\}'), (match) {
-        final param = _params.firstWhere((p) => p['name'] == match[1]);
+        final param = _params.firstWhere(
+            (p) => p['name'] == match[1] && p['in'] == 'path',
+            orElse: () => throw ArgumentError(
+                '$id: the spec declares no path param "${match[1]}" for $path'));
         return spec.resolve(param['schema'])['type'] == 'integer'
             ? '1'
             : match[1]!;
