@@ -53,9 +53,15 @@ class Allowlist {
         section as String: {
           for (final MapEntry(key: id, value: gaps)
               in ((entries as Map?) ?? {}).entries)
-            id as String: switch (gaps) {
-              List list => list.map((gap) => '$gap').toSet(),
-              _ => {'not implemented'},
+            id as String: switch ((section, gaps)) {
+              ('operations', null) => {'not implemented'},
+              ('operations', _) => throw FormatException(
+                  '$path: "operations: $id" takes no value. '
+                  'Write it as "$id:" alone.'),
+              (_, List list) => list.map((gap) => '$gap').toSet(),
+              _ => throw FormatException(
+                  '$path: "$section: $id" must be a list of keys, such as '
+                  '"$id: [key]", even for one key.'),
             },
         },
     });
