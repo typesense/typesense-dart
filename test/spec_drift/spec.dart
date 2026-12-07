@@ -171,7 +171,8 @@ class Spec {
       current = properties?[name] as Map<String, dynamic>? ??
           (throw ArgumentError('no property "$name"'));
       if (segment.endsWith('[]')) {
-        current = resolve(current)['items'] as Map<String, dynamic>;
+        current = resolve(current)['items'] as Map<String, dynamic>? ??
+            (throw ArgumentError('"$name" is not an array'));
       }
     }
     return current;
