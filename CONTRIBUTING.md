@@ -73,6 +73,18 @@ Known gaps are listed in `test/spec_drift/allowlist.yaml`. The test fails on a g
 - **You added an endpoint:** add its call to `calls` in `test/spec_drift/registry.dart`. If the client parses the response into a model, add the model to `reads`; if it returns a plain `Map`, add the operation to `untypedResponses`. The test tells you when one is missing.
 - **You are leaving a new gap open on purpose:** add it to the allowlist with a comment saying why.
 
+An entry in `calls` maps a spec operationId to the client call that reaches it. It gets the client `c`, a sample value for every query param the spec lists `q`, and a sample request body `b`, and passes on as much of them as the client method takes:
+
+```dart
+'createNLSearchModel': (c, q, b) =>
+    c.nlSearchModels.create(NLSearchModelCreateSchema.fromJson(b)),
+'retrieveStopwordsSet': (c, q, b) => c.stopword('setId').retrieve(),
+'retrieveAnalyticsRules': (c, q, b) =>
+    c.analytics.rules().retrieve(ruleTag: q['rule_tag'] as String?),
+```
+
+Path params are checked against their own name as the sample value (`setId` for `{setId}`), or `1` for an integer. If a request model has no `fromJson`, build it from `b` with a small helper next to `calls`, like `_stopwordCreate`.
+
 The first line of the spec names the [typesense-api-spec](https://github.com/typesense/typesense-api-spec) commit it came from. To move to a newer spec, run:
 
 ```sh
@@ -82,7 +94,7 @@ dart test test/spec_drift
 
 In the PR, link the upstream changes, `https://github.com/typesense/typesense-api-spec/compare/<old>...<new>`, so reviewers can read them in place of the YAML diff.
 
-Each failure names the operation or model and the keys that drifted. Implement them, or allowlist the ones you are leaving for later.
+Each failure names the operation or model and the keys that drifted, says what closes the gap, and gives the allowlist entry to use if you are leaving it for later.
 
 ## Formatting
 

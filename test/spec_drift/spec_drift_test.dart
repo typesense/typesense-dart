@@ -34,6 +34,9 @@ const _allowlistPath = 'test/spec_drift/allowlist.yaml';
 
 String _specName(String checkId) => checkId.split('/').last;
 
+String _label(Operation op) =>
+    '${op.id} (${op.method.toUpperCase()} ${op.path})';
+
 Map<String, dynamic> _jsonBody(http.Request request) {
   final body = request.body.isEmpty ? null : json.decode(request.body);
   return body is Map<String, dynamic>
@@ -60,12 +63,16 @@ void main() {
       final call = calls[op.id];
       test(op.id, () async {
         if (call == null) {
-          allowlist.expectGaps(op.id, {
-            'operations': {'not implemented'}
-          });
+          allowlist.expectGaps(
+              op.id,
+              {
+                'operations': {'not implemented'}
+              },
+              label: _label(op));
           return;
         }
-        allowlist.expectGaps(op.id, {'operations': const {}});
+        allowlist.expectGaps(op.id, {'operations': const {}},
+            label: _label(op));
 
         final request = await send(spec, op, call);
         expect(request.method, op.method.toUpperCase(),
@@ -116,11 +123,14 @@ void main() {
             spec.diffKeys(
                 schema, _jsonBody(await send(spec, op, call, flag: flag))),
         ];
-        allowlist.expectGaps(op.id, {
-          'request_missing':
-              diffs.first.missing.intersection(diffs.last.missing),
-          'request_extras': diffs.first.extra.union(diffs.last.extra),
-        });
+        allowlist.expectGaps(
+            op.id,
+            {
+              'request_missing':
+                  diffs.first.missing.intersection(diffs.last.missing),
+              'request_extras': diffs.first.extra.union(diffs.last.extra),
+            },
+            schema: spec.modelName(schema) ?? 'an inline schema');
       });
     }
   });
