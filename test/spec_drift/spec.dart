@@ -210,10 +210,14 @@ class Spec {
     return merged;
   }
 
-  /// A value for [schema] with every property filled in. Enums take their last
-  /// value, so a client that forces the first one is caught, and booleans take
-  /// [flag]. A `oneOf` or `anyOf` takes its first option only, so the other
-  /// options are not checked.
+  /// How deep [sample] fills in nested objects and arrays, and so how deep
+  /// [keyPaths] lists keys. It keeps both finite on a recursive schema.
+  static const maxDepth = 6;
+
+  /// A value for [schema] with every property filled in, down to [maxDepth].
+  /// Enums take their last value, so a client that forces the first one is
+  /// caught, and booleans take [flag]. A `oneOf` or `anyOf` takes its first
+  /// option only, so the other options are not checked.
   dynamic sample(dynamic schema, {bool flag = true, int depth = 0}) {
     final resolved = resolve(schema);
     if (resolved['enum'] case final List values) return values.last;
@@ -229,13 +233,13 @@ class Spec {
       case 'boolean':
         return flag;
       case 'array':
-        return depth > 6
+        return depth > maxDepth
             ? []
             : [sample(resolved['items'], flag: flag, depth: depth + 1)];
       case 'object' || null when properties != null:
         final overrides = sampleOverrides[refName(schema)] ?? const {};
         return {
-          if (depth <= 6)
+          if (depth <= maxDepth)
             for (final MapEntry(:key, :value) in properties.entries)
               key:
                   overrides[key] ?? sample(value, flag: flag, depth: depth + 1),
@@ -249,17 +253,23 @@ class Spec {
 
   /// Every key of [schema], with nested keys as `parent.child` and keys of
   /// array items as `parent[].child`. Schemas for which [skip] is true are not
-  /// descended into.
+  /// descended into, and nor is anything below [maxDepth], which [sample]
+  /// leaves out too.
   Set<String> keyPaths(Map<String, dynamic> schema,
-      {SkipSchema? skip, String prefix = ''}) {
+      {SkipSchema? skip, String prefix = '', int depth = 0}) {
     final paths = <String>{};
+    if (depth > maxDepth) return paths;
     final properties = _shape(schema)['properties'] as Map<String, dynamic>?;
     for (final MapEntry(:key, value: property) in (properties ?? {}).entries) {
       final path = '$prefix$key';
       paths.add(path);
       final (child, suffix) = _child(property as Map<String, dynamic>, skip);
       if (child != null) {
-        paths.addAll(keyPaths(child, skip: skip, prefix: '$path$suffix.'));
+        // As in [sample], an array is one level and its items another.
+        paths.addAll(keyPaths(child,
+            skip: skip,
+            prefix: '$path$suffix.',
+            depth: depth + (suffix.isEmpty ? 1 : 2)));
       }
     }
     return paths;
