@@ -160,18 +160,18 @@ class Spec {
 
   /// The schema at [path] inside [schema], written like a gap key: `params`
   /// for a property, `events[]` for the items of an array property, and
-  /// `a.b` to go deeper. The schema is returned as the spec has it, so an
+  /// `a.b` to go deeper. Like [keyPaths], it takes the first option of a
+  /// `oneOf` or `anyOf`. The schema is returned as the spec has it, so an
   /// inline schema is the same object wherever it is reached from.
   Map<String, dynamic> at(Map<String, dynamic> schema, String path) {
     var current = schema;
     for (final segment in path.split('.')) {
       final name = segment.replaceAll('[]', '');
-      final properties =
-          resolve(current)['properties'] as Map<String, dynamic>?;
+      final properties = _shape(current)['properties'] as Map<String, dynamic>?;
       current = properties?[name] as Map<String, dynamic>? ??
           (throw ArgumentError('no property "$name"'));
       if (segment.endsWith('[]')) {
-        current = resolve(current)['items'] as Map<String, dynamic>? ??
+        current = _shape(current)['items'] as Map<String, dynamic>? ??
             (throw ArgumentError('"$name" is not an array'));
       }
     }
