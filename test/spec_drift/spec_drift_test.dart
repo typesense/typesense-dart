@@ -222,12 +222,18 @@ void main() {
 
   test('allowlist names only known operations and models', () {
     final implemented = calls.keys.map((op) => op.name).toSet();
+    // Only operations with a JSON request body get a request check, so an
+    // entry for any other could never be reported as fixed.
+    final withBody = {
+      for (final op in spec.operations)
+        if (implemented.contains(op.id) && op.requestSchema != null) op.id,
+    };
     final known = {
       'operations': spec.operations.map((op) => op.id).toSet(),
       'query_params': implemented,
       'query_extras': implemented,
-      'request_missing': implemented,
-      'request_extras': implemented,
+      'request_missing': withBody,
+      'request_extras': withBody,
       'model_reads': reads.map((read) => read.id).toSet(),
     };
     for (final MapEntry(key: section, value: entries)
@@ -235,7 +241,8 @@ void main() {
       expect(known.keys, contains(section),
           reason: 'Unknown allowlist section "$section".');
       expect(known[section]!.containsAll(entries.keys), isTrue,
-          reason: 'Unknown ids in "$section": '
+          reason: 'Remove these from "$section" in $_allowlistPath. They '
+              'name no operation or model that section checks: '
               '${entries.keys.toSet().difference(known[section]!)}');
     }
   });
