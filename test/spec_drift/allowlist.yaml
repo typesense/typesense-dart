@@ -6,13 +6,20 @@
 # comment saying why. Entries without a comment were already open when the test
 # was added, against spec commit 4803377.
 #
-# Sections, keyed by spec operationId, or by DartClass/SpecSchema for reads:
+# Sections:
 #   operations       spec operations the client has no call for
 #   query_params     query params a call cannot send, or sends with another value
 #   query_extras     query params a call sends that the spec does not list
 #   request_missing  request body keys a call never sends
 #   request_extras   request body keys a call sends that the spec does not list
 #   model_reads      spec keys a response model never reads
+#
+# All sections but model_reads are keyed by spec operationId. model_reads is
+# keyed by the id of the `Read` in registry.dart, as the test names it:
+#   DartClass/SpecSchema         a named schema
+#   DartClass/operationId        the inline response of an operation
+#   DartClass/SpecSchema.path    an inline object inside a schema, such as
+#                                AnalyticsRuleParams/AnalyticsRuleCreate.params
 
 operations:
   getSchemaChanges:
