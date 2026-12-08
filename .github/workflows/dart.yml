@@ -23,7 +23,7 @@ jobs:
           --name typesense \
           -v /tmp/typesense-data:/data \
           -v /tmp/typesense-analytics-data:/analytics-data \
-          typesense/typesense:30.0.rca37 \
+          typesense/typesense:30.2 \
           --api-key=xyz \
           --data-dir=/data \
           --enable-search-analytics=true \

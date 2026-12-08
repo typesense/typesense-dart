@@ -16,3 +16,4 @@ dev_dependencies:
   lints: ^6.0.0
   build_runner: ^2.10.5
   analyzer: ^10.0.1
+  yaml: ^3.1.4
