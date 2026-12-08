@@ -65,49 +65,24 @@ docker compose down
 
 ## Keeping up with the API spec
 
-`test/spec_drift/` checks the client against the Typesense OpenAPI spec in `test/fixtures/openapi.yml`. It needs no server. For every spec operation it checks that the client can call it on the right method and path, and that the call can send every query param. It checks that the request body the client sends has every key of the spec's request schema, and nothing else. For each response model it checks that every spec key is read. Each option of a `oneOf` is checked.
+`test/spec_drift/` checks the client against the Typesense OpenAPI spec in `test/fixtures/openapi.yml`, without a server. It checks the method, path and query params of every operation, every key of every request body, and every key each response model reads.
 
-Known gaps are listed in `test/spec_drift/allowlist.yaml`. The test fails on a gap that is not listed, and on a listed gap that has been fixed.
+Known gaps are listed in `test/spec_drift/allowlist.yaml`. The test fails on a gap that is not listed, and on a listed gap that has been fixed. Each failure says what to fix, and which allowlist entry to add if you leave it open.
 
-- **You closed a gap:** delete its entry from the allowlist in the same change.
-- **You added an endpoint:** add its call to `calls` in `test/spec_drift/registry.dart`. If the client parses the response into a model, add a `Read` for it to `reads`; if it returns a plain `Map`, add the operation to `untypedResponses`. The test tells you when one is missing, and gives the line to add.
-- **You are leaving a new gap open on purpose:** add it to the allowlist with a comment saying why.
+- **You closed a gap:** delete its allowlist entry in the same change.
+- **You added an endpoint:** add its call to `calls` in `test/spec_drift/registry.dart`, and a `Read` for its response model to `reads`, or the operation to `untypedResponses` if it returns a plain `Map`. The entries for similar endpoints show the pattern.
+- **You are leaving a gap open:** add it to the allowlist with a comment saying why.
 
-The registry refers to spec operations and schemas through the `Op` and `SpecSchema` enums, which `tool/update_spec.dart` generates from the spec, so your editor completes them.
+Only `[]` lookups count as reads. A model that copies a nested object with `Map.from(...)` before parsing it needs a separate `Read` for that object.
 
-An entry in `calls` maps an operation to the client call that reaches it. The call gets the client `c`, a sample value for every query param the spec lists `q`, and a sample request body `b`, and passes on as much of them as the client method takes:
-
-```dart
-Op.createNLSearchModel: (c, q, b) =>
-    c.nlSearchModels.create(NLSearchModelCreateSchema.fromJson(b)),
-Op.retrieveStopwordsSet: (c, q, b) => c.stopword('setId').retrieve(),
-Op.retrieveAnalyticsRules: (c, q, b) =>
-    c.analytics.rules().retrieve(ruleTag: q['rule_tag'] as String?),
-```
-
-Path params are checked against their own name as the sample value (`setId` for `{setId}`), or `1` for an integer. For a `oneOf` body, the call runs once per option, so it must send each, as `createAnalyticsRule` does. If a request model has no `fromJson`, build it from `b` with a small helper next to `calls`, like `_stopwordCreate`.
-
-An entry in `reads` pairs a response model's parser with the spec response it parses: a named schema, or the inline response of an operation:
-
-```dart
-Read(StopwordSchema.fromJson, schema: SpecSchema.StopwordsSetSchema),
-Read(StopwordDeleteSchema.fromJson, response: Op.deleteStopwordsSet),
-Read(AnalyticsRuleParams.fromJson,
-    schema: SpecSchema.AnalyticsRuleCreate, at: 'params'),
-```
-
-Only `[]` lookups count as reads. If a model copies a nested object with `Map<String, dynamic>.from(...)` before parsing it, the test cannot see what is read from the copy, so give the model that parses the copy its own `Read`. Use `at:` when the nested object has no schema name of its own. In `at:`, `oneOf[1]` picks an option.
-
-The first line of the spec names the [typesense-api-spec](https://github.com/typesense/typesense-api-spec) commit it came from. To move to a newer spec, run the following. It also regenerates the enums, so a registry entry for an operation or schema the spec dropped or renamed becomes a compile error in `registry.dart`. To regenerate only the enums from the vendored spec, without downloading, pass `--regenerate`.
+To move to a newer spec:
 
 ```sh
 dart run tool/update_spec.dart   # latest master, or pass a commit, branch or tag
 dart test test/spec_drift
 ```
 
-In the PR, link the upstream changes, `https://github.com/typesense/typesense-api-spec/compare/<old>...<new>`, so reviewers can read them in place of the YAML diff.
-
-Each failure names the operation or model and the keys that drifted, says what closes the gap, and gives the allowlist entry to use if you are leaving it for later.
+This also regenerates the `Op` and `SpecSchema` enums, so a registry entry for a dropped or renamed operation becomes a compile error. In the PR, link `https://github.com/typesense/typesense-api-spec/compare/<old>...<new>` so reviewers can read the upstream changes instead of the YAML diff.
 
 ## Formatting
 
