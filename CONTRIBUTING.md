@@ -65,7 +65,7 @@ docker compose down
 
 ## Keeping up with the API spec
 
-`test/spec_drift/` checks the client against the Typesense OpenAPI spec in `test/fixtures/openapi.yml`. It needs no server. For every spec operation it checks that the client can call it on the right method and path, and that the call can send every query param. It checks that the request body the client sends has every key of the spec's request schema, and nothing else. For each response model it checks that every spec key is read, and that every object a response can be has a model that reads it. Where the spec gives a `oneOf`, each option is checked.
+`test/spec_drift/` checks the client against the Typesense OpenAPI spec in `test/fixtures/openapi.yml`. It needs no server. For every spec operation it checks that the client can call it on the right method and path, and that the call can send every query param. It checks that the request body the client sends has every key of the spec's request schema, and nothing else. For each response model it checks that every spec key is read. Each option of a `oneOf` is checked.
 
 Known gaps are listed in `test/spec_drift/allowlist.yaml`. The test fails on a gap that is not listed, and on a listed gap that has been fixed.
 
@@ -85,17 +85,7 @@ Op.retrieveAnalyticsRules: (c, q, b) =>
     c.analytics.rules().retrieve(ruleTag: q['rule_tag'] as String?),
 ```
 
-Path params are checked against their own name as the sample value (`setId` for `{setId}`), or `1` for an integer. If a request model has no `fromJson`, build it from `b` with a small helper next to `calls`, like `_stopwordCreate`.
-
-When the request body is a `oneOf`, the call runs once with a sample of each option, so it must send each shape with the client method for it. `createAnalyticsRule` takes one rule or a list of them:
-
-```dart
-Op.createAnalyticsRule: (c, q, b) => b is List
-    ? c.analytics.rules().createMany([
-        for (final rule in b) AnalyticsRuleCreateSchema.fromJson(rule),
-      ])
-    : c.analytics.rules().create(AnalyticsRuleCreateSchema.fromJson(b)),
-```
+Path params are checked against their own name as the sample value (`setId` for `{setId}`), or `1` for an integer. For a `oneOf` body, the call runs once per option, so it must send each, as `createAnalyticsRule` does. If a request model has no `fromJson`, build it from `b` with a small helper next to `calls`, like `_stopwordCreate`.
 
 An entry in `reads` pairs a response model's parser with the spec response it parses: a named schema, or the inline response of an operation:
 
@@ -106,7 +96,7 @@ Read(AnalyticsRuleParams.fromJson,
     schema: SpecSchema.AnalyticsRuleCreate, at: 'params'),
 ```
 
-Only `[]` lookups count as reads. If a model copies a nested object with `Map<String, dynamic>.from(...)` before parsing it, the test cannot see what is read from the copy, so give the model that parses the copy its own `Read`. Use `at:` when the nested object has no schema name of its own. In an `at:` path, `oneOf[1]` picks the second option of a `oneOf`, and `[]` alone the items of an array, as in `oneOf[1][].oneOf[1]`.
+Only `[]` lookups count as reads. If a model copies a nested object with `Map<String, dynamic>.from(...)` before parsing it, the test cannot see what is read from the copy, so give the model that parses the copy its own `Read`. Use `at:` when the nested object has no schema name of its own. In `at:`, `oneOf[1]` picks an option.
 
 The first line of the spec names the [typesense-api-spec](https://github.com/typesense/typesense-api-spec) commit it came from. To move to a newer spec, run the following. It also regenerates the enums, so a registry entry for an operation or schema the spec dropped or renamed becomes a compile error in `registry.dart`. To regenerate only the enums from the vendored spec, without downloading, pass `--regenerate`.
 
