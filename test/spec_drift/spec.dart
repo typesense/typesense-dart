@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:yaml/yaml.dart';
 
@@ -41,14 +42,16 @@ class Operation {
           },
       };
 
-  dynamic sampleBody(Spec spec, {bool flag = true}) {
+  dynamic sampleBody(Spec spec, {bool flag = true, int option = 0}) {
     final schema = requestSchema;
-    return schema == null ? null : spec.sample(schema, flag: flag);
+    return schema == null
+        ? null
+        : spec.sample(schema, flag: flag, option: option);
   }
 
-  dynamic sampleResponse(Spec spec) {
+  dynamic sampleResponse(Spec spec, {int option = 0}) {
     final schema = responseSchema;
-    return schema == null ? {} : spec.sample(schema);
+    return schema == null ? {} : spec.sample(schema, option: option);
   }
 
   /// The JSON schema of the request body, if the operation takes one.
@@ -176,32 +179,96 @@ class Spec {
 
   /// The schema at [path] inside [schema], written like a gap key: `params`
   /// for a property, `events[]` for the items of an array property, and
-  /// `a.b` to go deeper. Like [keyPaths], it takes the first option of a
-  /// `oneOf` or `anyOf`. The schema is returned as the spec has it, so an
-  /// inline schema is the same object wherever it is reached from.
+  /// `a.b` to go deeper. `oneOf[1]` (or `anyOf[1]`) is the second option of
+  /// a `oneOf`, and `[]` alone the items of an array that is not a property,
+  /// as in `oneOf[1][].oneOf[1]`. Otherwise, like [keyPaths], it takes the
+  /// first option of a `oneOf` or `anyOf`. The schema is returned as the spec
+  /// has it, so an inline schema is the same object wherever it is reached
+  /// from.
   Map<String, dynamic> at(Map<String, dynamic> schema, String path) {
     var current = schema;
     for (final segment in path.split('.')) {
-      final name = segment.replaceAll('[]', '');
-      final properties = _shape(current)['properties'] as Map<String, dynamic>?;
-      current = properties?[name] as Map<String, dynamic>? ??
-          (throw ArgumentError('no property "$name"'));
+      final name = segment.endsWith('[]')
+          ? segment.substring(0, segment.length - 2)
+          : segment;
+      if (RegExp(r'^(oneOf|anyOf)\[(\d+)\]$').firstMatch(name)
+          case final match?) {
+        final options = resolve(current)[match[1]] as List?;
+        final index = int.parse(match[2]!);
+        current = index < (options?.length ?? 0)
+            ? options![index] as Map<String, dynamic>
+            : throw ArgumentError('no option $name');
+      } else if (name.isNotEmpty) {
+        final properties =
+            _shape(current)['properties'] as Map<String, dynamic>?;
+        current = properties?[name] as Map<String, dynamic>? ??
+            (throw ArgumentError('no property "$name"'));
+      }
       if (segment.endsWith('[]')) {
         current = _shape(current)['items'] as Map<String, dynamic>? ??
-            (throw ArgumentError('"$name" is not an array'));
+            (throw ArgumentError(
+                '"${name.isEmpty ? '(here)' : name}" is not an array'));
       }
     }
     return current;
   }
 
-  /// [resolve], and for a `oneOf` or `anyOf`, its first option: the shape
-  /// [sample] fills in, so the key checks compare against the same one.
-  Map<String, dynamic> _shape(dynamic schema) {
+  /// Every object a response of [schema] can be, by the [at] path that
+  /// reaches it: [schema] itself, or, for an array, its items, and for a
+  /// `oneOf` or `anyOf`, each of its options, followed down to an object. A
+  /// named object keeps its `$ref`, so [refName] gives its name.
+  Map<String, Map<String, dynamic>> objects(Map<String, dynamic> schema,
+      [String path = '']) {
     final resolved = resolve(schema);
-    if (resolved['oneOf'] ?? resolved['anyOf'] case [final first, ...]) {
-      return _shape(first);
+    final keyword = resolved.containsKey('oneOf')
+        ? 'oneOf'
+        : (resolved.containsKey('anyOf') ? 'anyOf' : null);
+    if (keyword != null) {
+      final options = resolved[keyword] as List;
+      return {
+        for (var i = 0; i < options.length; i++)
+          ...objects(options[i] as Map<String, dynamic>,
+              '${path.isEmpty ? '' : '$path.'}$keyword[$i]'),
+      };
+    }
+    if (resolved['type'] == 'array') {
+      return objects(resolved['items'] as Map<String, dynamic>, '$path[]');
+    }
+    return {path: schema};
+  }
+
+  /// [resolve], and for a `oneOf` or `anyOf`, the option numbered [option]
+  /// or, when it has fewer, its last: the shape [sample] fills in, so the key
+  /// checks compare against the same one.
+  Map<String, dynamic> _shape(dynamic schema, [int option = 0]) {
+    final resolved = resolve(schema);
+    if (resolved['oneOf'] ?? resolved['anyOf'] case final List options
+        when options.isNotEmpty) {
+      return _shape(options[min(option, options.length - 1)], option);
     }
     return resolved;
+  }
+
+  /// Whether [sample] makes [schema] a list, for [option].
+  bool isArray(Map<String, dynamic> schema, {int option = 0}) =>
+      _shape(schema, option)['type'] == 'array';
+
+  /// How many samples it takes to try every option of every `oneOf` and
+  /// `anyOf` in [schema]: the most options any of them has. Sampling with
+  /// each `option` below it takes each option at least once, though not every
+  /// combination of them.
+  int optionCount(dynamic schema, [Set<String> seen = const {}]) {
+    final name = refName(schema as Map<String, dynamic>);
+    if (seen.contains(name)) return 1;
+    final inside = {...seen, if (name != null) name};
+    final resolved = resolve(schema);
+    final options = (resolved['oneOf'] ?? resolved['anyOf']) as List? ?? [];
+    return [
+      ...options,
+      if (resolved['items'] case final items?) items,
+      ...?(resolved['properties'] as Map<String, dynamic>?)?.values,
+    ].fold(max(1, options.length),
+        (count, child) => max(count, optionCount(child, inside)));
   }
 
   /// Follows `$ref`s and merges `allOf` parts into one schema.
@@ -232,13 +299,16 @@ class Spec {
 
   /// A value for [schema] with every property filled in, down to [maxDepth].
   /// Enums take their last value, so a client that forces the first one is
-  /// caught, and booleans take [flag]. A `oneOf` or `anyOf` takes its first
-  /// option only, so the other options are not checked.
-  dynamic sample(dynamic schema, {bool flag = true, int depth = 0}) {
+  /// caught, and booleans take [flag]. A `oneOf` or `anyOf` takes the option
+  /// numbered [option], or its last when it has fewer: see [optionCount].
+  dynamic sample(dynamic schema,
+      {bool flag = true, int option = 0, int depth = 0}) {
     final resolved = resolve(schema);
     if (resolved['enum'] case final List values) return values.last;
-    if (resolved['oneOf'] ?? resolved['anyOf'] case final List options) {
-      return sample(options.first, flag: flag, depth: depth);
+    if (resolved['oneOf'] ?? resolved['anyOf'] case final List options
+        when options.isNotEmpty) {
+      return sample(options[min(option, options.length - 1)],
+          flag: flag, option: option, depth: depth);
     }
     final properties = resolved['properties'] as Map<String, dynamic>?;
     switch (resolved['type']) {
@@ -251,14 +321,17 @@ class Spec {
       case 'array':
         return depth > maxDepth
             ? []
-            : [sample(resolved['items'], flag: flag, depth: depth + 1)];
+            : [
+                sample(resolved['items'],
+                    flag: flag, option: option, depth: depth + 1)
+              ];
       case 'object' || null when properties != null:
         final overrides = sampleOverrides[refName(schema)] ?? const {};
         return {
           if (depth <= maxDepth)
             for (final MapEntry(:key, :value) in properties.entries)
-              key:
-                  overrides[key] ?? sample(value, flag: flag, depth: depth + 1),
+              key: overrides[key] ??
+                  sample(value, flag: flag, option: option, depth: depth + 1),
         };
       case 'object':
         return <String, dynamic>{};
@@ -270,20 +343,23 @@ class Spec {
   /// Every key of [schema], with nested keys as `parent.child` and keys of
   /// array items as `parent[].child`. Schemas for which [skip] is true are not
   /// descended into, and nor is anything below [maxDepth], which [sample]
-  /// leaves out too.
+  /// leaves out too. A `oneOf` or `anyOf` takes [option], as in [sample].
   Set<String> keyPaths(Map<String, dynamic> schema,
-      {SkipSchema? skip, String prefix = '', int depth = 0}) {
+      {SkipSchema? skip, int option = 0, String prefix = '', int depth = 0}) {
     final paths = <String>{};
     if (depth > maxDepth) return paths;
-    final properties = _shape(schema)['properties'] as Map<String, dynamic>?;
+    final properties =
+        _shape(schema, option)['properties'] as Map<String, dynamic>?;
     for (final MapEntry(:key, value: property) in (properties ?? {}).entries) {
       final path = '$prefix$key';
       paths.add(path);
-      final (child, suffix) = _child(property as Map<String, dynamic>, skip);
+      final (child, suffix) =
+          _child(property as Map<String, dynamic>, skip, option);
       if (child != null) {
         // As in [sample], an array is one level and its items another.
         paths.addAll(keyPaths(child,
             skip: skip,
+            option: option,
             prefix: '$path$suffix.',
             depth: depth + (suffix.isEmpty ? 1 : 2)));
       }
@@ -292,13 +368,23 @@ class Spec {
   }
 
   /// Compares the keys of [json] with those of [schema], descending the same
-  /// way as [keyPaths].
+  /// way as [keyPaths]. When [schema] is an array, [json] is a list, and its
+  /// first item is compared, under `[].`.
   ({Set<String> missing, Set<String> extra}) diffKeys(
-      Map<String, dynamic> schema, Map<String, dynamic> json,
-      {String prefix = ''}) {
+      Map<String, dynamic> schema, dynamic json,
+      {int option = 0, String prefix = ''}) {
     final missing = <String>{}, extra = <String>{};
-    final properties = _shape(schema)['properties'] as Map<String, dynamic>?;
-    if (properties == null) return (missing: missing, extra: extra);
+    final shape = _shape(schema, option);
+    if (shape['type'] == 'array') {
+      return json is List && json.isNotEmpty
+          ? diffKeys(shape['items'] as Map<String, dynamic>, json.first,
+              option: option, prefix: '$prefix[].')
+          : (missing: missing, extra: extra);
+    }
+    final properties = shape['properties'] as Map<String, dynamic>?;
+    if (properties == null || json is! Map<String, dynamic>) {
+      return (missing: missing, extra: extra);
+    }
 
     for (final MapEntry(:key, value: property) in properties.entries) {
       final path = '$prefix$key';
@@ -306,13 +392,15 @@ class Spec {
         missing.add(path);
         continue;
       }
-      final (child, suffix) = _child(property as Map<String, dynamic>, null);
+      final (child, suffix) =
+          _child(property as Map<String, dynamic>, null, option);
       final value = json[key];
       final nested = suffix.isEmpty
           ? value
           : (value is List && value.isNotEmpty ? value.first : null);
       if (child != null && nested is Map<String, dynamic>) {
-        final diff = diffKeys(child, nested, prefix: '$path$suffix.');
+        final diff =
+            diffKeys(child, nested, option: option, prefix: '$path$suffix.');
         missing.addAll(diff.missing);
         extra.addAll(diff.extra);
       }
@@ -326,15 +414,15 @@ class Spec {
   /// The object schema to descend into for [property], and the path suffix:
   /// `''` for an object, `'[]'` for an array of objects.
   (Map<String, dynamic>?, String) _child(
-      Map<String, dynamic> property, SkipSchema? skip) {
+      Map<String, dynamic> property, SkipSchema? skip, int option) {
     var suffix = '';
     var target = property;
-    if (_shape(property)['type'] == 'array') {
-      target = _shape(property)['items'] as Map<String, dynamic>;
+    if (_shape(property, option)['type'] == 'array') {
+      target = _shape(property, option)['items'] as Map<String, dynamic>;
       suffix = '[]';
     }
     if (skip?.call(target) ?? false) return (null, suffix);
-    final resolved = _shape(target);
+    final resolved = _shape(target, option);
     return resolved['properties'] == null ? (null, suffix) : (resolved, suffix);
   }
 }

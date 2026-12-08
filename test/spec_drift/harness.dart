@@ -10,9 +10,10 @@ import 'registry.dart';
 import 'spec.dart';
 
 /// Runs [call] for [op] against a fake server and returns the request it sent.
-/// Fails, with what the call threw, if it sent none.
+/// Fails, with what the call threw, if it sent none. [flag] and [option] are
+/// passed to [Spec.sample] for the request and response bodies.
 Future<http.Request> send(Spec spec, Operation op, Call call,
-    {bool flag = true}) async {
+    {bool flag = true, int option = 0}) async {
   http.Request? sent;
   final client = Client(Configuration(
     'xyz',
@@ -25,7 +26,7 @@ Future<http.Request> send(Spec spec, Operation op, Call call,
           sent ??= request;
           return http.Response(
             responseBodies[Op.values.asNameMap()[op.id]] ??
-                json.encode(op.sampleResponse(spec)),
+                json.encode(op.sampleResponse(spec, option: option)),
             200,
             headers: {'content-type': 'application/json'},
           );
@@ -38,7 +39,8 @@ Future<http.Request> send(Spec spec, Operation op, Call call,
   Object? error;
   StackTrace? stack;
   try {
-    await call(client, op.sampleQuery(spec), op.sampleBody(spec, flag: flag));
+    await call(client, op.sampleQuery(spec),
+        op.sampleBody(spec, flag: flag, option: option));
   } catch (e, s) {
     // Once the request is sent, only it matters: a response the client cannot
     // parse is not drift in what it sends.
@@ -46,8 +48,10 @@ Future<http.Request> send(Spec spec, Operation op, Call call,
     stack = s;
   }
   return sent ??
-      fail('${op.id}: the call in registry.dart sent no request. '
-          'It threw: $error\n$stack');
+      fail('${op.id}: the call in registry.dart sent no request'
+          '${option == 0 ? '' : ' for option ${option + 1} of a oneOf in the '
+              'request body. A call must send each option, with the client '
+              'method for that shape'}. It threw: $error\n$stack');
 }
 
 /// How a query param value goes over the wire: once, with the items of a

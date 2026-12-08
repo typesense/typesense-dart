@@ -13,6 +13,10 @@
 #   request_missing  request body keys a call never sends
 #   request_extras   request body keys a call sends that the spec does not list
 #   model_reads      spec keys a response model never reads
+#   unread_responses objects a typed response can be that no checked model
+#                    reads, such as an option of a oneOf the client ignores:
+#                    a named schema by its name, an inline object by its
+#                    `at:` path (see `Read` in registry.dart)
 #
 # All sections but model_reads are keyed by spec operationId. model_reads is
 # keyed by the id of the `Read` in registry.dart, as the test names it:
@@ -76,3 +80,9 @@ model_reads:
   CurationSetSchema/CurationSetSchema: [description]
   CurationSetsListEntrySchema/CurationSetSchema: [description]
   NLSearchModelSchema/NLSearchModelSchema: [service_account, url]
+
+unread_responses:
+  # Creating several rules returns, for each one, the rule or {"error": ...}.
+  # createMany() parses every item as an AnalyticsRuleSchema, so one failed
+  # rule makes it throw, and the rules created and the errors are lost.
+  createAnalyticsRule: ['oneOf[1][].oneOf[1]']

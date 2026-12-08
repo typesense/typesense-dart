@@ -15,7 +15,9 @@ export 'spec_ids.g.dart';
 ///
 /// [query] holds a sample value for every query param the spec lists, and
 /// [body] a sample request body. Each call passes on as much of them as the
-/// client's API allows. Path params use their own name as the sample value,
+/// client's API allows. When the spec's body is a `oneOf`, the call runs once
+/// with a sample of each option, and passes it to the client method that
+/// sends that shape. Path params use their own name as the sample value,
 /// or `1` for integers. An operation missing here is reported as not
 /// implemented.
 typedef Call = Future<Object?> Function(
@@ -138,8 +140,12 @@ final Map<Op, Call> calls = {
       ),
   Op.flushAnalytics: (c, q, b) => c.analytics.events().flush(),
   Op.getAnalyticsStatus: (c, q, b) => c.analytics.events().status(),
-  Op.createAnalyticsRule: (c, q, b) =>
-      c.analytics.rules().create(AnalyticsRuleCreateSchema.fromJson(b)),
+  // The spec takes one rule or a list of them.
+  Op.createAnalyticsRule: (c, q, b) => b is List
+      ? c.analytics.rules().createMany([
+          for (final rule in b) AnalyticsRuleCreateSchema.fromJson(rule),
+        ])
+      : c.analytics.rules().create(AnalyticsRuleCreateSchema.fromJson(b)),
   Op.retrieveAnalyticsRules: (c, q, b) =>
       c.analytics.rules().retrieve(ruleTag: q['rule_tag'] as String?),
   Op.upsertAnalyticsRule: (c, q, b) =>
@@ -224,7 +230,8 @@ StopwordCreateSchema _stopwordCreate(Map<String, dynamic> json) =>
 
 /// A response model, and the spec response it is parsed from: a named
 /// [schema], or the inline response of an operation. [at] narrows that to an
-/// inline object inside it, such as `params` or `events[]`.
+/// inline object inside it, such as `params`, `events[]`, or, for an option
+/// of a `oneOf`, `oneOf[1]`: see `Spec.at`.
 class Read<T> {
   final T Function(Map<String, dynamic>) parse;
   final SpecSchema? schema;

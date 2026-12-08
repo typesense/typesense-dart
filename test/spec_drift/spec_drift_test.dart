@@ -8,9 +8,11 @@
 /// - **query params**: each call can send every query param the spec lists for
 ///   it, with the value the caller gave.
 /// - **request bodies**: each call sends every key of the spec's request body,
-///   and nothing the spec does not know, as the body goes over the wire.
+///   and nothing the spec does not know, as the body goes over the wire. A
+///   `oneOf` is sent once per option.
 /// - **model reads**: a response model's `fromJson`/`fromMap` reads every key
-///   of its spec schema.
+///   of its spec schema, and every object a response can be, in each option
+///   of a `oneOf`, is read by a checked model.
 ///
 /// What the test knows about the client lives in `registry.dart`, and known
 /// gaps in `allowlist.yaml`. A gap that is not listed fails the test, and so
@@ -37,11 +39,14 @@ final _ops = Op.values.asNameMap();
 String _label(Operation op) =>
     '${op.id} (${op.method.toUpperCase()} ${op.path})';
 
-Map<String, dynamic> _jsonBody(http.Request request) {
+/// The JSON body of [request], which must be an array if [array] and an
+/// object otherwise.
+dynamic _jsonBody(http.Request request, {required bool array}) {
   final body = request.body.isEmpty ? null : json.decode(request.body);
-  return body is Map<String, dynamic>
+  return (array ? body is List : body is Map<String, dynamic>)
       ? body
-      : fail('Expected a JSON object body, got: ${request.body}');
+      : fail('Expected a JSON ${array ? 'array' : 'object'} body, '
+          'got: ${request.body}');
 }
 
 void main() {
@@ -158,21 +163,27 @@ void main() {
       if (call == null || schema == null) continue;
 
       test(op.id, () async {
-        // Models often leave out a flag that holds its default, so a key
-        // counts as sent when either value of every flag sends it.
-        final diffs = [
-          for (final flag in [true, false])
-            spec.diffKeys(
-                schema, _jsonBody(await send(spec, op, call, flag: flag))),
-        ];
+        final missing = <String>{}, extra = <String>{};
+        // Each option of a `oneOf` is sent at least once.
+        for (var option = 0; option < spec.optionCount(schema); option++) {
+          final array = spec.isArray(schema, option: option);
+          // Models often leave out a flag that holds its default, so a key
+          // counts as sent when either value of every flag sends it.
+          final diffs = [
+            for (final flag in [true, false])
+              spec.diffKeys(
+                  schema,
+                  _jsonBody(
+                      await send(spec, op, call, flag: flag, option: option),
+                      array: array),
+                  option: option),
+          ];
+          missing.addAll(diffs.first.missing.intersection(diffs.last.missing));
+          extra.addAll(diffs.first.extra.union(diffs.last.extra));
+        }
         allowlist.expectGaps(
-            op.id,
-            {
-              'request_missing':
-                  diffs.first.missing.intersection(diffs.last.missing),
-              'request_extras': diffs.first.extra.union(diffs.last.extra),
-            },
-            schema: spec.modelName(schema) ?? 'an inline schema');
+            op.id, {'request_missing': missing, 'request_extras': extra},
+            hint: spec.modelName(schema) ?? 'an inline schema');
       });
     }
   });
@@ -181,40 +192,80 @@ void main() {
     for (final read in reads) {
       test(read.id, () {
         final schema = readSchema(read);
-        final recorded = <String>{};
-        read.parse(ReadRecorder(
-          spec.sample(schema) as Map<String, dynamic>,
-          recorded,
-        ));
-        allowlist.expectGaps(read.id, {
-          'model_reads': outermost(spec
-              .keyPaths(schema, skip: checkedElsewhere)
-              .difference(recorded)),
-        });
+        final unread = <String>{};
+        // Each option of a `oneOf` inside the model is read at least once.
+        for (var option = 0; option < spec.optionCount(schema); option++) {
+          final recorded = <String>{};
+          read.parse(ReadRecorder(
+            spec.sample(schema, option: option) as Map<String, dynamic>,
+            recorded,
+          ));
+          unread.addAll(spec
+              .keyPaths(schema, skip: checkedElsewhere, option: option)
+              .difference(recorded));
+        }
+        allowlist.expectGaps(read.id, {'model_reads': outermost(unread)});
       });
     }
   });
 
-  test('every response is read by a checked model, or marked untyped', () {
-    final unchecked = <String>[], wronglyUntyped = <String>{};
+  // Whether a read check covers [object], which a response of [op] can be,
+  // reached by the `at:` path [path].
+  bool isRead(Operation op, String path, Map<String, dynamic> object) =>
+      switch (Spec.refName(object)) {
+        final name? => checkedSchemas.contains(name),
+        _ => checkedInline.contains(object) ||
+            (path.isEmpty && checkedResponses.contains(_ops[op.id])),
+      };
+
+  // The objects a response of [op] can be that no read check covers: a named
+  // schema by its name, and an inline object by the `at:` path that reaches
+  // it, or `response` for the whole response.
+  Map<String, Map<String, dynamic>> unreadObjects(Operation op) => {
+        for (final MapEntry(key: path, value: object)
+            in spec.objects(op.responseSchema!).entries)
+          if (!isRead(op, path, object))
+            Spec.refName(object) ?? (path.isEmpty ? 'response' : path): object,
+      };
+
+  group('responses', () {
     for (final op in spec.operations) {
-      final schema = op.responseSchema;
-      if (!calls.containsKey(_ops[op.id]) || schema == null) continue;
-      final model = spec.modelName(schema);
-      final checked = checkedSchemas.contains(model) ||
-          checkedResponses.contains(_ops[op.id]);
-      if (untypedResponses.contains(_ops[op.id])) {
-        if (checked) wronglyUntyped.add(op.id);
-      } else if (!checked) {
-        unchecked.add('  ${op.id}: Read(YourModel.fromJson, '
-            '${model == null ? 'response: Op.${op.id}' : 'schema: SpecSchema.$model'}),');
+      if (!calls.containsKey(_ops[op.id]) ||
+          op.responseSchema == null ||
+          untypedResponses.contains(_ops[op.id])) {
+        continue;
+      }
+      test(op.id, () {
+        final unread = unreadObjects(op);
+        final lines = [
+          for (final MapEntry(key: key, value: object) in unread.entries)
+            '    Read(YourModel.fromJson, ${switch (Spec.refName(object)) {
+              final name? => 'schema: SpecSchema.$name',
+              _ when key == 'response' => 'response: Op.${op.id}',
+              _ => "response: Op.${op.id}, at: '$key'",
+            }}),',
+        ];
+        allowlist.expectGaps(op.id, {'unread_responses': unread.keys.toSet()},
+            hint: lines.join('\n'));
+      });
+    }
+  });
+
+  test('untypedResponses lists only untyped responses', () {
+    final wronglyUntyped = <String>{};
+    for (final op in spec.operations) {
+      if (op.responseSchema == null ||
+          !untypedResponses.contains(_ops[op.id])) {
+        continue;
+      }
+      // Some object it can be has a read check, so it is typed.
+      if (spec
+          .objects(op.responseSchema!)
+          .entries
+          .any((entry) => isRead(op, entry.key, entry.value))) {
+        wronglyUntyped.add(op.id);
       }
     }
-    expect(unchecked, isEmpty,
-        reason: 'These responses are not checked. Add the model the client '
-            'parses each into to `reads` in registry.dart, as below. If the '
-            'client returns it as a plain Map, add the operation to '
-            '`untypedResponses` instead.\n${unchecked.join('\n')}');
     expect(wronglyUntyped, isEmpty,
         reason: 'These responses have a read check. Remove them from '
             '`untypedResponses` in registry.dart: $wronglyUntyped');
@@ -245,6 +296,14 @@ void main() {
       for (final op in spec.operations)
         if (implemented.contains(op.id) && op.requestSchema != null) op.id,
     };
+    // Likewise only typed responses get a response check.
+    final typed = {
+      for (final op in spec.operations)
+        if (implemented.contains(op.id) &&
+            op.responseSchema != null &&
+            !untypedResponses.contains(_ops[op.id]))
+          op.id,
+    };
     final known = {
       'operations': spec.operations.map((op) => op.id).toSet(),
       'query_params': implemented,
@@ -252,6 +311,7 @@ void main() {
       'request_missing': withBody,
       'request_extras': withBody,
       'model_reads': reads.map((read) => read.id).toSet(),
+      'unread_responses': typed,
     };
     for (final MapEntry(key: section, value: entries)
         in allowlist.sections.entries) {

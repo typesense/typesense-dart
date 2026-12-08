@@ -6,7 +6,7 @@ import 'package:yaml/yaml.dart';
 import 'spec.dart';
 
 /// For each allowlist section: what a gap means, and what closes it.
-/// `{schema}` is replaced by the spec schema of the request, when known.
+/// `{hint}` is replaced by the hint the check gives.
 const _sections = {
   'operations': (
     problem: 'has no client call',
@@ -24,16 +24,22 @@ const _sections = {
   'request_missing': (
     problem: 'does not send these body keys',
     fix: 'make the request model send them. It is the model its `calls` '
-        'entry in registry.dart builds, for spec schema {schema}',
+        'entry in registry.dart builds, for spec schema {hint}',
   ),
   'request_extras': (
     problem: 'sends body keys the spec does not list',
     fix: 'stop the request model sending them. It is the model its `calls` '
-        'entry in registry.dart builds, for spec schema {schema}',
+        'entry in registry.dart builds, for spec schema {hint}',
   ),
   'model_reads': (
     problem: 'does not read these keys',
     fix: 'make the model\'s fromJson/fromMap read them',
+  ),
+  'unread_responses': (
+    problem: 'has responses no checked model reads',
+    fix: 'add the model the client parses each into to `reads` in '
+        'registry.dart:\n{hint}\n  If the client returns the whole response '
+        'as a plain Map, add the operation to `untypedResponses` instead',
   ),
 };
 
@@ -71,10 +77,11 @@ class Allowlist {
   }
 
   /// Fails unless, in each section, the gaps found for [id] are exactly the
-  /// allowlisted ones. [label] names [id] in messages, and [schema] is the
-  /// spec schema of the request body, if any.
+  /// allowlisted ones. [label] names [id] in messages, and [hint] fills in
+  /// the section's fix: the spec schema of a request body, or the `Read`
+  /// lines that would check a response.
   void expectGaps(String id, Map<String, Set<String>> found,
-      {String? label, String? schema}) {
+      {String? label, String? hint}) {
     final problems = <String>[];
     for (final MapEntry(key: section, value: gaps) in found.entries) {
       final allowed = sections[section]?[id] ?? const <String>{};
@@ -89,7 +96,7 @@ class Allowlist {
         if (added.isNotEmpty) ...[
           '$name $problem'
               '${section == 'operations' ? '' : ': ${_list(added)}'}',
-          '  To fix: ${fix.replaceAll('{schema}', schema ?? '?')}.',
+          '  To fix: ${fix.replaceAll('{hint}', hint ?? '?')}.',
         ],
         if (fixed.isNotEmpty)
           section == 'operations'
@@ -115,6 +122,11 @@ class Allowlist {
     if (problems.isNotEmpty) fail(problems.join('\n\n'));
   }
 
+  /// [key] as a YAML list item: quoted when YAML would read it as something
+  /// other than a string, as with `[].name`.
+  static String _yaml(String key) =>
+      RegExp(r'^[A-Za-z_][\w.\[\]-]*$').hasMatch(key) ? key : "'$key'";
+
   static String _list(Set<String> keys) => (keys.toList()..sort()).join(', ');
 
   /// An allowlist entry, in YAML, indented to quote in a message.
@@ -125,7 +137,7 @@ class Allowlist {
         '  $id:'
       else ...[
         '  $id:',
-        for (final gap in gaps.toList()..sort()) '    - $gap',
+        for (final gap in gaps.toList()..sort()) '    - ${_yaml(gap)}',
       ],
     ];
     return lines.map((line) => '      $line').join('\n');
