@@ -169,12 +169,6 @@ void main() {
         }));
   });
 
-  test('collection().exists() reports whether the collection exists', () async {
-    expect(await client.collection(collectionName).exists(), isTrue);
-    expect(
-        await client.collection('${collectionName}_missing').exists(), isFalse);
-  });
-
   test('search() sends list parameters as comma-separated values', () async {
     final results = await client.collection(collectionName).documents.search({
       'q': 'Stark',

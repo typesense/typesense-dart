@@ -4,7 +4,7 @@
 * Added `url` and `serviceAccount` to natural language search models.
 * Added optional parameters: `excludeFields`, `limit` and `offset` on `collections.retrieve()`, `compactStore` on `collection().delete()`, `includeFields` and `excludeFields` on `document().retrieve()`, and `ignoreNotFound` on `document().delete()`.
 * Added `operations.getSchemaChanges()`, `operations.clearCache()` and `operations.compactDb()`. `clearCache()` and `compactDb()` return a typed `SuccessStatus`.
-* Added `documents.emplace()` and `collection().exists()`.
+* Added `documents.emplace()`.
 * Fixed list query params being sent as repeated keys. They are now joined with commas, so `query_by: ['title', 'description']` works.
 * `documents.delete()` and `multiSearch.perform()` now accept `Map<String, dynamic>` query params.
 * Fixed web builds: the client no longer imports `dart:io`. The runtime deprecation warning that `Synonym` and `Synonyms` wrote to stderr is removed; the `@Deprecated` annotations replace it.
