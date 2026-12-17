@@ -23,7 +23,7 @@ class Collections {
     int? offset,
   }) async {
     final queryParams = <String, dynamic>{
-      if (excludeFields != null) 'exclude_fields': excludeFields.join(','),
+      if (excludeFields != null) 'exclude_fields': excludeFields,
       if (limit != null) 'limit': limit,
       if (offset != null) 'offset': offset,
     };

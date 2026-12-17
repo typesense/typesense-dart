@@ -33,8 +33,8 @@ class Document {
     List<String>? excludeFields,
   }) async {
     final queryParams = <String, dynamic>{
-      if (includeFields != null) 'include_fields': includeFields.join(','),
-      if (excludeFields != null) 'exclude_fields': excludeFields.join(','),
+      if (includeFields != null) 'include_fields': includeFields,
+      if (excludeFields != null) 'exclude_fields': excludeFields,
     };
     return await _apiCall.get(
       _endpointPath,

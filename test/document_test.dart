@@ -48,8 +48,8 @@ void main() {
         mock.get(
           '/collections/companies/documents/124',
           queryParams: {
-            'include_fields': 'company_name,country',
-            'exclude_fields': 'id',
+            'include_fields': ['company_name', 'country'],
+            'exclude_fields': ['id'],
           },
         ),
       ).thenAnswer((realInvocation) => Future.value(documentMap));

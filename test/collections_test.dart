@@ -23,7 +23,7 @@ void main() {
     });
     test('retrieve() sends exclude_fields, limit and offset', () async {
       when(mockCollectionsApiCall.get('/collections', queryParams: {
-        'exclude_fields': 'fields,metadata',
+        'exclude_fields': ['fields', 'metadata'],
         'limit': 10,
         'offset': 20,
       })).thenAnswer((realInvocation) => Future.value([
