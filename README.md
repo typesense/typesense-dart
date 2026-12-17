@@ -4,20 +4,44 @@
 
 Dart client library for accessing the HTTP API of [Typesense][typesense] search engine.
 
+[Typesense](https://typesense.org) is an open source search engine for developers and AI agents. It combines typo-tolerant keyword search with vector, semantic, hybrid, and geo search through one REST API. The quickest way to get a server is [Typesense Cloud](https://cloud.typesense.org), which runs it as a managed cluster. The server is open source, so you can also self-host it.
+
 Note: This package is still under development. Some existing APIs might change or new APIs might be available in the future.
+
+## Documentation
+
+- [Typesense API reference](https://typesense.org/docs/latest/api/): every endpoint, with Dart examples.
+- [Dart client reference](https://pub.dev/documentation/typesense/latest/): the generated API docs for this package.
+- [Build a search application](https://typesense.org/docs/guide/building-a-search-application.html): a walk-through from creating a collection to the first search.
+- [llms.txt](https://typesense.org/docs/llms.txt): an index of the documentation for LLMs and coding agents. [llms-full.txt](https://typesense.org/docs/llms-full.txt) has the whole documentation in one file.
+- Markdown with only Dart samples: on docs pages that have code samples, replace `.html` with `.dart.md`, for example [search.dart.md](https://typesense.org/docs/latest/api/search.dart.md).
 
 ## Installation
 
 Add `typesense` as a [dependency in your pubspec.yaml file](https://flutter.dev/using-packages/).
 
-```@yaml
+```yaml
 dependencies:
   typesense: ^0.6.0
 ```
 
-## Usage
+## Get a Typesense server
 
-Read the documentation here: [https://typesense.org/docs/api/][docs]
+To use this client you need a Typesense host and an API key.
+
+- **Typesense Cloud:** a managed cluster, with no servers to run or upgrade. [Create a cluster](https://cloud.typesense.org), then generate API keys from the cluster's page. Your nodes look like `xxx.a1.typesense.net`, on port `443` over `https`. A new account can start with a free-tier cluster.
+- **Self-hosted:** run the open source server on your own infrastructure. With Docker:
+
+  ```shell
+  docker run -p 127.0.0.1:8108:8108 -v "$(pwd)/typesense-data:/data" typesense/typesense:30.2 \
+    --data-dir /data --api-key=xyz --enable-cors
+  ```
+
+  Your node is then `localhost`, on port `8108` over `http`. See the [installation guide](https://typesense.org/docs/guide/install-typesense.html) for packages and binaries.
+
+Both run the same server and API, so this client works the same with either.
+
+## Usage
 
 Tests are also a good place to know how the library works internally: [test](test)
 
@@ -29,34 +53,31 @@ See [Configuration](lib/src/configuration.dart) class for a list of all client c
 
 
 ```dart
-import 'dart:io';
-
 import 'package:typesense/typesense.dart';
 
-
 void main() async {
-  // Replace with your configuration
-  final host = InternetAddress.loopbackIPv4.address, protocol = Protocol.http;
+  // Replace with your configuration.
+  // For a local server: host 'localhost', port 8108, Protocol.http
+  final protocol = Protocol.https;
   final config = Configuration(
-    // Api key
-    'xyz',
+    'YOUR_API_KEY',
     nodes: {
       Node(
         protocol,
-        host,
-        port: 7108,
+        'xxx-1.a1.typesense.net',
+        port: 443,
       ),
       Node.withUri(
         Uri(
-          scheme: 'http',
-          host: host,
-          port: 8108,
+          scheme: 'https',
+          host: 'xxx-2.a1.typesense.net',
+          port: 443,
         ),
       ),
       Node(
         protocol,
-        host,
-        port: 9108,
+        'xxx-3.a1.typesense.net',
+        port: 443,
       ),
     },
     numRetries: 3, // A total of 4 tries (1 original try + 3 retries)
@@ -89,6 +110,27 @@ Make sure to [README](example/console-simple/README.md) beforehand.
 | \>= v0.22.0 | \>= v0.3.0 |
 | \>= v0.21.0 | \>= v0.1.1 |
 
+## Using Typesense with AI coding agents
+
+Coding agents write better Typesense code when they read the current docs instead of relying on training data.
+
+- Add this to your project's `AGENTS.md` (or `CLAUDE.md`, `.cursor/rules`, or your agent's equivalent):
+
+  ```markdown
+  This project uses Typesense through the typesense Dart client (https://github.com/typesense/typesense-dart).
+  - Docs index for agents: https://typesense.org/docs/llms.txt
+  - Dart examples: on Typesense docs pages that have code samples, replace .html with .dart.md, e.g. https://typesense.org/docs/latest/api/search.dart.md
+  - Use a search-only API key in any client-side code; keep the admin key on the server.
+  ```
+
+- If you use Typesense Cloud, connect your agent to the [Typesense Cloud MCP server](https://typesense.org/docs/guide/typesense-cloud/mcp-server.html) so it can create clusters and collections, import and search data, and manage API keys, within the permissions you grant when you connect it. In Claude Code, add the server:
+
+  ```shell
+  claude mcp add --transport http typesense-cloud https://cloud.typesense.org/mcp/v1
+  ```
+
+  Then open a new Claude Code session, run `/mcp`, select `typesense-cloud`, and choose Authenticate. The guide covers Codex, Cursor, VS Code, ChatGPT, and other MCP clients.
+
 ## Contributing
 
 Visit [CONTRIBUTING.md](CONTRIBUTING.md)
@@ -102,7 +144,6 @@ This library is authored and maintained by our awesome community of contributors
 - [mafreud](https://github.com/mafreud)
 
 [nnbd]: https://github.com/typesense/typesense-dart/issues/37
-[docs]: https://typesense.org/docs/api/
 [githubBadge]: https://github.com/typesense/typesense-dart/actions/workflows/dart.yml/badge.svg
 [githubActions]: https://github.com/typesense/typesense-dart/actions
 [pubShield]: https://img.shields.io/pub/v/typesense.svg
