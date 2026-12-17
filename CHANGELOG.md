@@ -7,7 +7,7 @@
 * Added `documents.emplace()` and `collection().exists()`.
 * Fixed list query params being sent as repeated keys. They are now joined with commas, so `query_by: ['title', 'description']` works.
 * `documents.delete()` and `multiSearch.perform()` now accept `Map<String, dynamic>` query params.
-* Fixed web builds: the client no longer imports `dart:io`.
+* Fixed web builds: the client no longer imports `dart:io`. The runtime deprecation warning that `Synonym` and `Synonyms` wrote to stderr is removed; the `@Deprecated` annotations replace it.
 * Deprecated `Collection.overrides`, `override()`, `synonyms` and `synonym()`. Typesense Server v30 removed these endpoints. Use `Client.curationSets` and `Client.synonymSets`.
 
 # 0.6.0
