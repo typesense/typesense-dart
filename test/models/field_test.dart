@@ -372,7 +372,7 @@ void main() {
           equals('google/embedding-gecko-001'));
       expect(field.embed!.modelConfig.serviceAccount!.clientEmail,
           equals('svc@my-project.iam.gserviceaccount.com'));
-      expect(field.vecDist, equals('ip'));
+      expect(field.vecDist, equals(VectorDistance.innerProduct));
       expect(field.hnswParams!.efConstruction, equals(100));
       expect(field.hnswParams!.m, equals(8));
     });
@@ -383,6 +383,18 @@ void main() {
         Field.fromMap(map),
         isNot(equals(Field.fromMap({...map, 'vec_dist': 'cosine'}))),
       );
+    });
+
+    test('vecDist sends the server value', () {
+      final field = Field('embedding',
+          type: Type.float,
+          isMultivalued: true,
+          vecDist: VectorDistance.innerProduct);
+      expect(field.toMap()['vec_dist'], equals('ip'));
+    });
+
+    test('vecDist reads an unknown metric as null instead of throwing', () {
+      expect(Field.fromMap({...map, 'vec_dist': 'l2'}).vecDist, isNull);
     });
 
     test('send async_reference and cascade_delete only when set', () {

@@ -95,9 +95,9 @@ class Field {
   /// with an embedding model.
   final FieldEmbed? embed;
 
-  /// Distance metric used for vector search on this field: `cosine` (the
-  /// server default) or `ip` for inner product.
-  final String? vecDist;
+  /// Distance metric used for vector search on this field. The server
+  /// defaults to [VectorDistance.cosine].
+  final VectorDistance? vecDist;
 
   /// Parameters of the HNSW index built for this vector field.
   final HnswParams? hnswParams;
@@ -162,7 +162,7 @@ class Field {
       embed: map['embed'] == null
           ? null
           : FieldEmbed.fromJson(map['embed'] as Map<String, dynamic>),
-      vecDist: map['vec_dist'],
+      vecDist: VectorDistance.fromValue(map['vec_dist'] as String?),
       hnswParams: map['hnsw_params'] == null
           ? null
           : HnswParams.fromJson(map['hnsw_params'] as Map<String, dynamic>),
@@ -230,7 +230,7 @@ class Field {
       map['embed'] = embed!.toJson();
     }
     if (vecDist != null) {
-      map['vec_dist'] = vecDist;
+      map['vec_dist'] = vecDist!.value;
     }
     if (hnswParams != null) {
       map['hnsw_params'] = hnswParams!.toJson();
@@ -497,6 +497,31 @@ class GcpServiceAccount {
       other.clientEmail == clientEmail &&
       other.privateKey == privateKey &&
       other.tokenUri == tokenUri;
+}
+
+/// Distance metric used for vector search on a [Field].
+enum VectorDistance {
+  /// Cosine similarity. The server default.
+  cosine('cosine'),
+
+  /// Inner product.
+  innerProduct('ip');
+
+  const VectorDistance(this.value);
+
+  /// The value the server sends and expects, such as `ip`.
+  final String value;
+
+  /// Returns the metric whose [value] is [value].
+  ///
+  /// Returns null for null and for a metric this client does not know yet, so
+  /// that reading a schema from a newer server does not throw.
+  static VectorDistance? fromValue(String? value) {
+    for (final distance in values) {
+      if (distance.value == value) return distance;
+    }
+    return null;
+  }
 }
 
 /// Parameters of the HNSW index built for a vector field.

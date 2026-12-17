@@ -356,7 +356,7 @@ const Set<Op> untypedResponses = {
 /// Sample values the generic ones would make invalid for the client, by
 /// schema name and then property name.
 const Map<String, Map<String, Object>> sampleOverrides = {
-  // `Field.type` is a free-form string in the spec, but the client only knows
-  // the documented types.
-  'Field': {'type': 'string'},
+  // `Field.type` and `Field.vec_dist` are free-form strings in the spec, but
+  // the client only knows the documented values.
+  'Field': {'type': 'string', 'vec_dist': 'ip'},
 };
