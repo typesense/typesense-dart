@@ -159,7 +159,7 @@ class Schema extends BaseSchema {
 /// Progress of a schema change running on a collection.
 ///
 /// The spec makes every field optional, so each may be null.
-class SchemaChangeStatus {
+final class SchemaChangeStatus {
   /// Name of the collection being changed.
   final String? collection;
 
@@ -180,7 +180,7 @@ class SchemaChangeStatus {
 }
 
 /// Model used to transcribe voice queries.
-class VoiceQueryModel {
+final class VoiceQueryModel {
   /// For example `ts/whisper/base.en`.
   final String? modelName;
 

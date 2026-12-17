@@ -310,7 +310,7 @@ bool _listEquals<T>(List<T>? a, List<T>? b) {
 }
 
 /// Generates a vector field's values from other fields with an embedding model.
-class FieldEmbed {
+final class FieldEmbed {
   /// Names of the fields whose values are embedded.
   final List<String> from;
 
@@ -340,7 +340,7 @@ class FieldEmbed {
 }
 
 /// The embedding model behind a [FieldEmbed], and the credentials to reach it.
-class EmbedModelConfig {
+final class EmbedModelConfig {
   /// For example `ts/all-MiniLM-L12-v2` or `openai/text-embedding-3-small`.
   final String modelName;
   final String? apiKey;
@@ -462,7 +462,7 @@ class EmbedModelConfig {
 }
 
 /// GCP service account credentials for Vertex AI.
-class GcpServiceAccount {
+final class GcpServiceAccount {
   final String clientEmail;
   final String privateKey;
 
@@ -525,7 +525,7 @@ enum VectorDistance {
 }
 
 /// Parameters of the HNSW index built for a vector field.
-class HnswParams {
+final class HnswParams {
   /// Size of the candidate list while building the index. The server defaults
   /// to 200.
   final int? efConstruction;
