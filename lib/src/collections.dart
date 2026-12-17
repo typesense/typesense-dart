@@ -13,8 +13,32 @@ class Collections {
 
   /// Returns [Schema] of all your collections. The collections are returned
   /// sorted by creation date, with the most recent collections appearing first.
-  Future<List<Schema>> retrieve() async {
-    return (await _collectionsApiCall.get(resourcepath))
+  ///
+  /// [excludeFields] leaves those schema properties out of each collection,
+  /// for example `['fields']` to list only names and counts. `name` cannot be
+  /// excluded, because a [Schema] needs it; excluding `num_documents` reads as
+  /// a [Schema.documentCount] of 0. [limit] and [offset] page through the
+  /// collections; by default all are returned.
+  ///
+  /// Throws [ArgumentError] if [excludeFields] contains `name`.
+  Future<List<Schema>> retrieve({
+    List<String>? excludeFields,
+    int? limit,
+    int? offset,
+  }) async {
+    if (excludeFields?.contains('name') ?? false) {
+      throw ArgumentError.value(excludeFields, 'excludeFields',
+          'cannot contain "name": every Schema needs its name');
+    }
+    final queryParams = <String, dynamic>{
+      if (excludeFields != null) 'exclude_fields': excludeFields,
+      if (limit != null) 'limit': limit,
+      if (offset != null) 'offset': offset,
+    };
+    return (await _collectionsApiCall.get(
+      resourcepath,
+      queryParams: queryParams.isEmpty ? null : queryParams,
+    ))
         .map((schema) => Schema.fromMap(schema))
         .toList(growable: false);
   }

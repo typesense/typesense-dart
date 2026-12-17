@@ -57,6 +57,17 @@ void main() {
       expect(schema.defaultSortingField,
           equals(Field('num_employees', type: Type.int32)));
     });
+    test('delete() sends compact_store', () async {
+      when(
+        mockApiCall.delete(
+          '/collections/companies',
+          queryParams: {'compact_store': true},
+        ),
+      ).thenAnswer((realInvocation) => Future.value(schemaMap));
+
+      final schema = await collection.delete(compactStore: true);
+      expect(schema.name, equals('companies'));
+    });
     test('delete() calls ApiCall.delete()', () async {
       when(
         mockApiCall.delete(

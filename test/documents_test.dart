@@ -46,6 +46,19 @@ void main() {
           .thenAnswer((realInvocation) => Future.value(document));
       expect(await documents.upsert(document), equals(document));
     });
+    test("emplace() calls ApiCall.post()", () async {
+      final document = {'id': '124', 'country': 'USA'};
+      when(mockApiCall.post("/collections/companies/documents",
+              bodyParameters: document,
+              queryParams: {"dirty_values": "drop", "action": "emplace"}))
+          .thenAnswer((realInvocation) => Future.value(document));
+      expect(
+          await documents.emplace(document, options: {
+            "dirty_values": "drop",
+            "action": "create",
+          }),
+          equals(document));
+    });
     test("update() calls ApiCall.post()", () async {
       final document = {
         'company_name': 'Stark Industries',

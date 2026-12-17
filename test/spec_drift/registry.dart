@@ -25,22 +25,34 @@ typedef Call = Future<Object?> Function(
 
 final Map<Op, Call> calls = {
   // Collections
-  Op.getCollections: (c, q, b) => c.collections.retrieve(),
+  Op.getCollections: (c, q, b) => c.collections.retrieve(
+        excludeFields: [q['exclude_fields'] as String],
+        limit: q['limit'] as int,
+        offset: q['offset'] as int,
+      ),
   Op.createCollection: (c, q, b) => c.collections.create(Schema.fromMap(b)),
   Op.getCollection: (c, q, b) => c.collection('collectionName').retrieve(),
   Op.updateCollection: (c, q, b) =>
       c.collection('collectionName').update(UpdateSchema.fromMap(b)),
-  Op.deleteCollection: (c, q, b) => c.collection('collectionName').delete(),
+  Op.deleteCollection: (c, q, b) => c
+      .collection('collectionName')
+      .delete(compactStore: q['compact_store'] as bool),
 
   // Documents
-  Op.indexDocument: (c, q, b) =>
-      c.collection('collectionName').documents.create(b, options: q),
+  Op.indexDocument: (c, q, b) {
+    final documents = c.collection('collectionName').documents;
+    return switch (q['action']) {
+      'create' => documents.create(b, options: q),
+      'update' => documents.update(b, options: q),
+      'upsert' => documents.upsert(b, options: q),
+      'emplace' => documents.emplace(b, options: q),
+      final action => throw ArgumentError('No call for action=$action'),
+    };
+  },
   Op.updateDocuments: (c, q, b) =>
       c.collection('collectionName').documents.updateByFilter(b, q),
-  Op.deleteDocuments: (c, q, b) => c
-      .collection('collectionName')
-      .documents
-      .delete(q.map((key, value) => MapEntry(key, '$value'))),
+  Op.deleteDocuments: (c, q, b) =>
+      c.collection('collectionName').documents.delete(q),
   Op.searchCollection: (c, q, b) =>
       c.collection('collectionName').documents.search(q),
   Op.exportDocuments: (c, q, b) =>
@@ -48,15 +60,19 @@ final Map<Op, Call> calls = {
   Op.importDocuments: (c, q, b) =>
       c.collection('collectionName').documents.importJSONL('{}', options: q),
   Op.getDocument: (c, q, b) =>
-      c.collection('collectionName').document('documentId').retrieve(),
+      c.collection('collectionName').document('documentId').retrieve(
+        includeFields: [q['include_fields'] as String],
+        excludeFields: [q['exclude_fields'] as String],
+      ),
   Op.updateDocument: (c, q, b) => c
       .collection('collectionName')
       .document('documentId')
       .update(b, options: q),
-  Op.deleteDocument: (c, q, b) =>
-      c.collection('collectionName').document('documentId').delete(),
-  Op.multiSearch: (c, q, b) => c.multiSearch
-      .perform(b, queryParams: q.map((key, value) => MapEntry(key, '$value'))),
+  Op.deleteDocument: (c, q, b) => c
+      .collection('collectionName')
+      .document('documentId')
+      .delete(ignoreNotFound: q['ignore_not_found'] as bool),
+  Op.multiSearch: (c, q, b) => c.multiSearch.perform(b, queryParams: q),
 
   // Synonym sets
   Op.retrieveSynonymSets: (c, q, b) => c.synonymSets.retrieve(),
@@ -127,6 +143,9 @@ final Map<Op, Call> calls = {
   Op.takeSnapshot: (c, q, b) =>
       c.operations.createSnapshot(q['snapshot_path'] as String),
   Op.vote: (c, q, b) => c.operations.initLeaderElection(),
+  Op.getSchemaChanges: (c, q, b) => c.operations.getSchemaChanges(),
+  Op.clearCache: (c, q, b) => c.operations.clearCache(),
+  Op.compactDb: (c, q, b) => c.operations.compactDb(),
   Op.toggleSlowRequestLog: (c, q, b) => c.operations.toggleSlowRequestLog(
       Duration(milliseconds: b['log-slow-requests-time-ms'] as int)),
 
@@ -295,6 +314,8 @@ final reads = [
       schema: SpecSchema.StopwordsSetsRetrieveAllSchema),
   Read(StemmingDictionarySchema.fromJson,
       schema: SpecSchema.StemmingDictionary),
+  Read(SchemaChangeStatus.fromJson, schema: SpecSchema.SchemaChangeStatus),
+  Read(SuccessStatus.fromJson, schema: SpecSchema.SuccessStatus),
   Read(StemmingDictionariesRetrieveSchema.fromJson,
       response: Op.listStemmingDictionaries),
   // Nested objects their parent models copy before parsing.
@@ -327,7 +348,9 @@ const Set<Op> untypedResponses = {
   Op.getAliases, Op.upsertAlias, Op.getAlias, Op.deleteAlias,
   // Cluster
   Op.debug, Op.health, Op.retrieveMetrics, Op.retrieveAPIStats,
-  Op.takeSnapshot, Op.vote, Op.toggleSlowRequestLog,
+  // takeSnapshot, vote and toggleSlowRequestLog still return a plain Map, but
+  // their spec response is SuccessStatus, which clearCache() and compactDb()
+  // parse, so the read check covers it. Switching them is a breaking change.
   // Presets
   Op.retrieveAllPresets, Op.retrievePreset, Op.upsertPreset, Op.deletePreset,
 };
@@ -335,7 +358,7 @@ const Set<Op> untypedResponses = {
 /// Sample values the generic ones would make invalid for the client, by
 /// schema name and then property name.
 const Map<String, Map<String, Object>> sampleOverrides = {
-  // `Field.type` is a free-form string in the spec, but the client only knows
-  // the documented types.
-  'Field': {'type': 'string'},
+  // `Field.type` and `Field.vec_dist` are free-form strings in the spec, but
+  // the client only knows the documented values.
+  'Field': {'type': 'string', 'vec_dist': 'ip'},
 };

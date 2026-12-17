@@ -99,4 +99,94 @@ void main() {
         }))['found'],
         equals(1));
   });
+
+  test('document().retrieve() returns only includeFields', () async {
+    final document = await client
+        .collection(collectionName)
+        .document('1')
+        .retrieve(includeFields: ['company_name']);
+
+    expect(document, equals({'company_name': 'Stark Industries'}));
+  });
+
+  test('document().retrieve() leaves out excludeFields', () async {
+    final document = await client
+        .collection(collectionName)
+        .document('1')
+        .retrieve(excludeFields: ['num_employees', 'id']);
+
+    expect(document, equals({'company_name': 'Stark Industries'}));
+  });
+
+  test('document().delete() with ignoreNotFound does not throw', () async {
+    final document = client.collection(collectionName).document('missing');
+
+    expect(
+        await document.delete(ignoreNotFound: true), equals({'id': 'missing'}));
+    await expectLater(document.delete(), throwsA(isA<ObjectNotFound>()));
+  });
+
+  test('collections.retrieve() pages and excludes fields', () async {
+    final page = await client.collections.retrieve(
+      excludeFields: ['fields'],
+      limit: 1,
+      offset: 0,
+    );
+
+    expect(page, hasLength(1));
+    expect(page.single.fields, isEmpty);
+  });
+
+  test('collection().delete() accepts compactStore', () async {
+    final name = '${collectionName}_compact';
+    await client.collections.create(Schema(
+      name,
+      {Field('company_name', type: Type.string)},
+    ));
+
+    final deleted = await client.collection(name).delete(compactStore: true);
+    expect(deleted.name, equals(name));
+    await expectLater(
+        client.collection(name).retrieve(), throwsA(isA<ObjectNotFound>()));
+  });
+
+  test('emplace() creates a new document and updates an existing one',
+      () async {
+    final documents = client.collection(collectionName).documents;
+
+    await documents
+        .emplace({'id': '4', 'company_name': 'Initech', 'num_employees': 80});
+    await documents.emplace({'id': '1', 'num_employees': 6000});
+
+    expect(await client.collection(collectionName).document('4').retrieve(),
+        equals({'id': '4', 'company_name': 'Initech', 'num_employees': 80}));
+    expect(
+        await client.collection(collectionName).document('1').retrieve(),
+        equals({
+          'id': '1',
+          'company_name': 'Stark Industries',
+          'num_employees': 6000,
+        }));
+  });
+
+  test('search() sends list parameters as comma-separated values', () async {
+    final results = await client.collection(collectionName).documents.search({
+      'q': 'Stark',
+      'query_by': ['company_name'],
+      'include_fields': ['id', 'company_name'],
+    });
+
+    expect(results['found'], equals(1));
+    expect(results['hits'][0]['document'],
+        equals({'id': '1', 'company_name': 'Stark Industries'}));
+  });
+
+  test('delete() accepts non-string parameters', () async {
+    final results = await client
+        .collection(collectionName)
+        .documents
+        .delete({'filter_by': 'num_employees:>1000', 'batch_size': 10});
+
+    expect(results['num_deleted'], equals(2));
+  });
 }

@@ -21,6 +21,29 @@ void main() {
     test('has a resourcepath', () {
       expect(Collections.resourcepath, equals('/collections'));
     });
+    test('retrieve() rejects excluding name before sending', () async {
+      await expectLater(
+        collections.retrieve(excludeFields: ['fields', 'name']),
+        throwsA(isA<ArgumentError>()),
+      );
+      verifyZeroInteractions(mockCollectionsApiCall);
+    });
+    test('retrieve() sends exclude_fields, limit and offset', () async {
+      when(mockCollectionsApiCall.get('/collections', queryParams: {
+        'exclude_fields': ['fields', 'metadata'],
+        'limit': 10,
+        'offset': 20,
+      })).thenAnswer((realInvocation) => Future.value([
+            {'name': 'companies', 'num_documents': 1250},
+          ]));
+
+      final schemas = await collections.retrieve(
+        excludeFields: ['fields', 'metadata'],
+        limit: 10,
+        offset: 20,
+      );
+      expect(schemas.single.name, equals('companies'));
+    });
     test('retrieve() calls CollectionsApiCall.get()', () async {
       final schemaList = [
         {

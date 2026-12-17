@@ -339,6 +339,91 @@ void main() {
     });
   });
 
+  group('Field vector and reference properties', () {
+    final map = {
+      'name': 'embedding',
+      'type': 'float[]',
+      'embed': {
+        'from': ['title', 'description'],
+        'model_config': {
+          'model_name': 'google/embedding-gecko-001',
+          'project_id': 'my-project',
+          'region': 'us-central1',
+          'service_account': {
+            'client_email': 'svc@my-project.iam.gserviceaccount.com',
+            'private_key': 'key',
+          },
+          'document_task': 'RETRIEVAL_DOCUMENT',
+          'query_prefix': 'query: ',
+        },
+      },
+      'vec_dist': 'ip',
+      'hnsw_params': {'ef_construction': 100, 'M': 8},
+    };
+
+    test('round-trip through fromMap() and toMap()', () {
+      expect(Field.fromMap(map).toMap(), equals(map));
+    });
+
+    test('are read into typed values', () {
+      final field = Field.fromMap(map);
+      expect(field.embed!.from, equals(['title', 'description']));
+      expect(field.embed!.modelConfig.modelName,
+          equals('google/embedding-gecko-001'));
+      expect(field.embed!.modelConfig.serviceAccount!.clientEmail,
+          equals('svc@my-project.iam.gserviceaccount.com'));
+      expect(field.vecDist, equals(VectorDistance.innerProduct));
+      expect(field.hnswParams!.efConstruction, equals(100));
+      expect(field.hnswParams!.m, equals(8));
+    });
+
+    test('are part of equality', () {
+      expect(Field.fromMap(map), equals(Field.fromMap(map)));
+      expect(
+        Field.fromMap(map),
+        isNot(equals(Field.fromMap({...map, 'vec_dist': 'cosine'}))),
+      );
+    });
+
+    test('vecDist sends the server value', () {
+      final field = Field('embedding',
+          type: Type.float,
+          isMultivalued: true,
+          vecDist: VectorDistance.innerProduct);
+      expect(field.toMap()['vec_dist'], equals('ip'));
+    });
+
+    test('vecDist reads an unknown metric as null instead of throwing', () {
+      expect(Field.fromMap({...map, 'vec_dist': 'l2'}).vecDist, isNull);
+    });
+
+    test('send async_reference and cascade_delete only when set', () {
+      final field = Field(
+        'author_id',
+        type: Type.string,
+        reference: 'authors.id',
+        asyncReference: true,
+        cascadeDelete: false,
+      );
+      expect(
+        field.toMap(),
+        equals({
+          'name': 'author_id',
+          'type': 'string',
+          'reference': 'authors.id',
+          'async_reference': true,
+          'cascade_delete': false,
+        }),
+      );
+      expect(
+          Field('author_id').toMap().keys, isNot(contains('async_reference')));
+    });
+
+    test('carry over to UpdateField.fromMap()', () {
+      expect(UpdateField.fromMap(map).toMap(), equals(map));
+    });
+  });
+
   group('UpdateField', () {
     late UpdateField field;
 
@@ -363,6 +448,41 @@ void main() {
       };
       expect(field.toMap(), equals(map));
     });
+    test('equality covers every Field property and shouldDrop', () {
+      UpdateField make({
+        bool stem = false,
+        VectorDistance? vecDist,
+        bool shouldDrop = false,
+      }) =>
+          UpdateField('embedding',
+              type: Type.float,
+              isMultivalued: true,
+              stem: stem,
+              vecDist: vecDist,
+              shouldDrop: shouldDrop);
+
+      expect(make(vecDist: VectorDistance.cosine),
+          equals(make(vecDist: VectorDistance.cosine)));
+      expect(make(vecDist: VectorDistance.cosine).hashCode,
+          equals(make(vecDist: VectorDistance.cosine).hashCode));
+      expect(make(vecDist: VectorDistance.cosine),
+          isNot(equals(make(vecDist: VectorDistance.innerProduct))));
+      expect(make(stem: true), isNot(equals(make(stem: false))));
+      expect(make(shouldDrop: true), isNot(equals(make())));
+    });
+    test('never equals a plain Field with the same properties', () {
+      expect(UpdateField('a', type: Type.string),
+          isNot(equals(Field('a', type: Type.string))));
+      expect(Field('a', type: Type.string),
+          isNot(equals(UpdateField('a', type: Type.string))));
+    });
+  });
+
+  test('equal fields with list properties hash the same', () {
+    Field make() => Field('title',
+        type: Type.string, tokenSeparators: ['-'], symbolsToIndex: ['+']);
+    expect(make().hashCode, equals(make().hashCode));
+    expect({make(), make()}, hasLength(1));
   });
 
   test('UpdateField.fromMap initialization', () {

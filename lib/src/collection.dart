@@ -46,8 +46,15 @@ class Collection {
   }
 
   /// Deletes the specified collection.
-  Future<Schema> delete() async {
-    return Schema.fromMap(await _apiCall.delete(_endpointPath));
+  ///
+  /// With [compactStore], the server compacts the collection's on-disk store
+  /// after deleting it, to reclaim disk space right away.
+  Future<Schema> delete({bool? compactStore}) async {
+    return Schema.fromMap(await _apiCall.delete(
+      _endpointPath,
+      queryParams:
+          compactStore == null ? null : {'compact_store': compactStore},
+    ));
   }
 
   Documents get documents => _documents;
@@ -59,8 +66,10 @@ class Collection {
     return _individualDocuments[documentId]!;
   }
 
+  @Deprecated('Removed in Typesense Server v30. Use Client.curationSets.')
   Overrides get overrides => _overrides;
 
+  @Deprecated('Removed in Typesense Server v30. Use Client.curationSets.')
   Override override(String overrideId) {
     if (!_individualOverrides.containsKey(overrideId)) {
       _individualOverrides[overrideId] = Override(_name, overrideId, _apiCall);
@@ -68,8 +77,10 @@ class Collection {
     return _individualOverrides[overrideId]!;
   }
 
+  @Deprecated('Removed in Typesense Server v30. Use Client.synonymSets.')
   Synonyms get synonyms => _synonyms;
 
+  @Deprecated('Removed in Typesense Server v30. Use Client.synonymSets.')
   Synonym synonym(String synonymId) {
     if (!_individualSynonyms.containsKey(synonymId)) {
       _individualSynonyms[synonymId] = Synonym(_name, synonymId, _apiCall);

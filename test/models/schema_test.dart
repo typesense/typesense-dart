@@ -234,4 +234,60 @@ void main() {
       );
     });
   });
+
+  test('Schema reads and sends voice_query_model', () {
+    final map = {
+      'name': 'companies',
+      'fields': [
+        {'name': 'name', 'type': 'string'},
+      ],
+      'voice_query_model': {'model_name': 'ts/whisper/base.en'},
+    };
+    final schema = Schema.fromMap(map);
+
+    expect(schema.voiceQueryModel!.modelName, equals('ts/whisper/base.en'));
+    expect(schema.toMap()['voice_query_model'],
+        equals({'model_name': 'ts/whisper/base.en'}));
+  });
+
+  group('toString()', () {
+    final embed = FieldEmbed(
+      from: ['title'],
+      modelConfig: EmbedModelConfig(
+        modelName: 'google/embedding-gecko-001',
+        apiKey: 'sk-secret-api-key',
+        accessToken: 'secret-access-token',
+        refreshToken: 'secret-refresh-token',
+        clientId: 'visible-client-id',
+        clientSecret: 'secret-client-secret',
+        serviceAccount: GcpServiceAccount(
+          clientEmail: 'svc@project.iam.gserviceaccount.com',
+          privateKey: 'secret-private-key',
+        ),
+      ),
+    );
+    final field =
+        Field('embedding', type: Type.float, isMultivalued: true, embed: embed);
+
+    for (final (name, schema) in [
+      ('Schema', Schema('docs', {field})),
+      ('UpdateSchema', UpdateSchema({UpdateField.fromMap(field.toMap())})),
+    ]) {
+      test('$name hides credentials but keeps other values', () {
+        final text = schema.toString();
+        expect(text, isNot(contains('secret-')));
+        expect(text, contains('***'));
+        expect(text, contains('visible-client-id'));
+        expect(text, contains('svc@project.iam.gserviceaccount.com'));
+      });
+
+      test('$name still sends credentials in toMap()', () {
+        final config = (schema.toMap()['fields'] as List).single['embed']
+            ['model_config'] as Map<String, dynamic>;
+        expect(config['api_key'], equals('sk-secret-api-key'));
+        expect(config['service_account']['private_key'],
+            equals('secret-private-key'));
+      });
+    }
+  });
 }

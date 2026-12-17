@@ -108,7 +108,10 @@ abstract class BaseApiCall<R> {
   /// Constructs the final [Uri] by combining the [Node.uri] with [endpoint] and
   /// [queryParams].
   ///
-  /// Number and bool values in [queryParams] are sent as strings.
+  /// Number and bool values in [queryParams] are sent as strings, and lists
+  /// as one comma-separated value, for example `query_by=title,description`.
+  /// Typesense reads only one value per param, so a list must not become
+  /// repeated keys.
   Uri getRequestUri(
     Node node,
     String endpoint, {
@@ -121,8 +124,13 @@ abstract class BaseApiCall<R> {
         path: '${node.path}$endpoint',
         queryParameters: {
           ..._defaultQueryParameters,
-          ...?queryParams?.map((key, value) =>
-              MapEntry(key, value is num || value is bool ? '$value' : value)),
+          ...?queryParams?.map((key, value) => MapEntry(
+              key,
+              switch (value) {
+                Iterable() => value.join(','),
+                num() || bool() => '$value',
+                _ => value,
+              })),
         },
       );
 

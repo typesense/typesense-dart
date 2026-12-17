@@ -1,3 +1,18 @@
+# 0.6.1
+
+* Added `embed`, `vecDist`, `hnswParams`, `asyncReference` and `cascadeDelete` to `Field`, and `voiceQueryModel` to `Schema`. These keys are no longer dropped when a schema is read.
+* Added `url` and `serviceAccount` to natural language search models.
+* `Schema.toString()` and `UpdateSchema.toString()` replace credentials, such as embedding API keys and service account private keys, with `***`. `toMap()` still sends them.
+* Added optional parameters: `excludeFields`, `limit` and `offset` on `collections.retrieve()`, `compactStore` on `collection().delete()`, `includeFields` and `excludeFields` on `document().retrieve()`, and `ignoreNotFound` on `document().delete()`.
+* Added `operations.getSchemaChanges()`, `operations.clearCache()` and `operations.compactDb()`. `clearCache()` and `compactDb()` return a typed `SuccessStatus`.
+* Added `documents.emplace()`.
+* Fixed list query params being sent as repeated keys. They are now joined with commas, so `query_by: ['title', 'description']` works.
+* `documents.delete()` and `multiSearch.perform()` now accept `Map<String, dynamic>` query params.
+* Fixed `UpdateField` equality, which ignored most properties, and `Field` hashing, which put equal fields with `tokenSeparators` or `symbolsToIndex` into a set twice.
+* Fixed web builds: the client no longer imports `dart:io`. The runtime deprecation warning that `Synonym` and `Synonyms` wrote to stderr is removed; the `@Deprecated` annotations replace it.
+* `collection().delete()` and `collections.retrieve()` have new optional parameters. Code that implements `Collection` or `Collections`, such as a hand-written test fake, must add them. Regenerate mockito mocks with `dart run build_runner build`.
+* Deprecated `Collection.overrides`, `override()`, `synonyms` and `synonym()`. Typesense Server v30 removed these endpoints. Use `Client.curationSets` and `Client.synonymSets`.
+
 # 0.6.0
 
 * Added support for Synonym Sets (v30.0+)

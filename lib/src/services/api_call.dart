@@ -204,8 +204,11 @@ class ApiCall extends BaseApiCall<Map<String, dynamic>> {
       ? {}
       : json.decode(responseBody) as Map<String, dynamic>;
 
-  List<dynamic> decodeList(String responseBody) =>
-      responseBody.isEmpty ? [] : json.decode(responseBody) as List<dynamic>;
+  /// Decodes a JSON array. An empty body or `null`, which some endpoints send
+  /// for an empty list, decodes to `[]`.
+  List<dynamic> decodeList(String responseBody) => responseBody.isEmpty
+      ? []
+      : (json.decode(responseBody) as List<dynamic>?) ?? [];
 
   Future<List<dynamic>> sendList(
       Future<http.Response> Function(Node) request) async {

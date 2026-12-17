@@ -25,42 +25,16 @@
 #   DartClass/SpecSchema.path    an inline object inside a schema, such as
 #                                AnalyticsRuleParams/AnalyticsRuleCreate.params
 
-operations:
-  getSchemaChanges:
-  clearCache:
-  compactDb:
-
 query_params:
-  getCollections: [exclude_fields, limit, offset]
   createCollection: [copy_documents, src_name]
-  deleteCollection: [compact_store]
-  # create(), upsert() and update() each force their own action, so there is
-  # no way to send action=emplace.
-  indexDocument: [action]
-  getDocument: [exclude_fields, include_fields]
-  deleteDocument: [ignore_not_found]
 
 request_missing:
-  # Collection fields cannot set these yet. `drop` is sent on update, where it
-  # belongs.
+  # `drop` is sent on update, where it belongs.
   createCollection:
-    - fields[].async_reference
-    - fields[].cascade_delete
     - fields[].drop
-    - fields[].embed
-    - fields[].hnsw_params
-    - fields[].vec_dist
-    - voice_query_model
-  updateCollection:
-    - fields[].async_reference
-    - fields[].cascade_delete
-    - fields[].embed
-    - fields[].hnsw_params
-    - fields[].vec_dist
   upsertCurationSet: [description]
-  createNLSearchModel: [service_account, url]
   # `id` travels in the path on update.
-  updateNLSearchModel: [id, service_account, url]
+  updateNLSearchModel: [id]
   # The model sends the event type as `type`. The server infers it from the
   # rule when it is absent, so events still work.
   createAnalyticsEvent: [event_type]
@@ -72,14 +46,11 @@ request_extras:
 
 model_reads:
   # `drop` only appears in update requests, never in a response.
-  Field/Field:
-    [async_reference, cascade_delete, drop, embed, hnsw_params, vec_dist]
-  Schema/CollectionResponse: [voice_query_model]
+  Field/Field: [drop]
   SynonymSetRetrieveSchema/SynonymSetSchema: [name]
   SynonymSetCreateSchema/SynonymSetSchema: [name]
   CurationSetSchema/CurationSetSchema: [description]
   CurationSetsListEntrySchema/CurationSetSchema: [description]
-  NLSearchModelSchema/NLSearchModelSchema: [service_account, url]
 
 unread_responses:
   # Creating several rules returns, for each one, the rule or {"error": ...}.
