@@ -33,9 +33,33 @@ abstract class BaseSchema {
     return map;
   }
 
+  /// The schema as [toMap] sends it, with credentials such as embedding API
+  /// keys and private keys replaced by `***`, so it is safe to log.
   @override
-  String toString() => toMap().toString();
+  String toString() => _redactCredentials(toMap()).toString();
 }
+
+/// Keys whose values are credentials, left out of string representations.
+const _credentialKeys = {
+  'api_key',
+  'access_token',
+  'refresh_token',
+  'client_secret',
+  'private_key',
+};
+
+/// A copy of [value] with the value of every [_credentialKeys] key, at any
+/// depth, replaced by `***`.
+Object? _redactCredentials(Object? value) => switch (value) {
+      Map() => {
+          for (final MapEntry(:key, value: inner) in value.entries)
+            key: _credentialKeys.contains(key) && inner != null
+                ? '***'
+                : _redactCredentials(inner),
+        },
+      List() => [for (final item in value) _redactCredentials(item)],
+      _ => value,
+    };
 
 class Schema extends BaseSchema {
   /// [name] of the collection.
@@ -218,9 +242,6 @@ class UpdateSchema extends BaseSchema {
     final map = super.toMap();
     return map;
   }
-
-  @override
-  String toString() => toMap().toString();
 }
 
 ArgumentError _defaultSortingFieldNotInSchema(String name) =>
