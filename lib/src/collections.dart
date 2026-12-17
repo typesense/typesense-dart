@@ -15,13 +15,21 @@ class Collections {
   /// sorted by creation date, with the most recent collections appearing first.
   ///
   /// [excludeFields] leaves those schema properties out of each collection,
-  /// for example `['fields']` to list only names and counts. [limit] and
-  /// [offset] page through the collections; by default all are returned.
+  /// for example `['fields']` to list only names and counts. `name` cannot be
+  /// excluded, because a [Schema] needs it; excluding `num_documents` reads as
+  /// a [Schema.documentCount] of 0. [limit] and [offset] page through the
+  /// collections; by default all are returned.
+  ///
+  /// Throws [ArgumentError] if [excludeFields] contains `name`.
   Future<List<Schema>> retrieve({
     List<String>? excludeFields,
     int? limit,
     int? offset,
   }) async {
+    if (excludeFields?.contains('name') ?? false) {
+      throw ArgumentError.value(excludeFields, 'excludeFields',
+          'cannot contain "name": every Schema needs its name');
+    }
     final queryParams = <String, dynamic>{
       if (excludeFields != null) 'exclude_fields': excludeFields,
       if (limit != null) 'limit': limit,
