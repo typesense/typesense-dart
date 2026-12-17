@@ -448,6 +448,41 @@ void main() {
       };
       expect(field.toMap(), equals(map));
     });
+    test('equality covers every Field property and shouldDrop', () {
+      UpdateField make({
+        bool stem = false,
+        VectorDistance? vecDist,
+        bool shouldDrop = false,
+      }) =>
+          UpdateField('embedding',
+              type: Type.float,
+              isMultivalued: true,
+              stem: stem,
+              vecDist: vecDist,
+              shouldDrop: shouldDrop);
+
+      expect(make(vecDist: VectorDistance.cosine),
+          equals(make(vecDist: VectorDistance.cosine)));
+      expect(make(vecDist: VectorDistance.cosine).hashCode,
+          equals(make(vecDist: VectorDistance.cosine).hashCode));
+      expect(make(vecDist: VectorDistance.cosine),
+          isNot(equals(make(vecDist: VectorDistance.innerProduct))));
+      expect(make(stem: true), isNot(equals(make(stem: false))));
+      expect(make(shouldDrop: true), isNot(equals(make())));
+    });
+    test('never equals a plain Field with the same properties', () {
+      expect(UpdateField('a', type: Type.string),
+          isNot(equals(Field('a', type: Type.string))));
+      expect(Field('a', type: Type.string),
+          isNot(equals(UpdateField('a', type: Type.string))));
+    });
+  });
+
+  test('equal fields with list properties hash the same', () {
+    Field make() => Field('title',
+        type: Type.string, tokenSeparators: ['-'], symbolsToIndex: ['+']);
+    expect(make().hashCode, equals(make().hashCode));
+    expect({make(), make()}, hasLength(1));
   });
 
   test('UpdateField.fromMap initialization', () {

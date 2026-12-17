@@ -259,8 +259,8 @@ class Field {
       stem.hashCode ^
       store.hashCode ^
       rangeIndex.hashCode ^
-      tokenSeparators.hashCode ^
-      symbolsToIndex.hashCode ^
+      Object.hashAll(tokenSeparators ?? const []) ^
+      Object.hashAll(symbolsToIndex ?? const []) ^
       stemDictionary.hashCode ^
       truncateLen.hashCode ^
       asyncReference.hashCode ^
@@ -632,36 +632,13 @@ class UpdateField extends Field {
     );
   }
 
+  /// Equal when every [Field] property and [shouldDrop] match.
   @override
-  int get hashCode =>
-      name.hashCode ^
-      type.hashCode ^
-      isMultivalued.hashCode ^
-      dimensions.hashCode ^
-      isOptional.hashCode ^
-      isFacetable.hashCode ^
-      shouldIndex.hashCode ^
-      locale.hashCode ^
-      sort.hashCode ^
-      enableInfixSearch.hashCode ^
-      shouldDrop.hashCode;
+  bool operator ==(Object other) =>
+      super == other && other is UpdateField && other.shouldDrop == shouldDrop;
 
   @override
-  bool operator ==(Object other) {
-    return other is UpdateField &&
-        other.runtimeType == runtimeType &&
-        other.name == name &&
-        other.type == type &&
-        other.isMultivalued == isMultivalued &&
-        other.dimensions == dimensions &&
-        other.isOptional == isOptional &&
-        other.isFacetable == isFacetable &&
-        other.shouldIndex == shouldIndex &&
-        other.locale == locale &&
-        other.sort == sort &&
-        other.enableInfixSearch == enableInfixSearch &&
-        other.shouldDrop == shouldDrop;
-  }
+  int get hashCode => Object.hash(super.hashCode, shouldDrop);
 }
 
 /// Enumerates the allowed field types.
