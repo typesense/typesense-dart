@@ -99,7 +99,7 @@ void main() async {
 
 The examples that walk you through on how to use the client: [main.dart](example/console-simple/bin/main.dart)
 
-Read its [README](example/console-simple/README.md) before running them.
+Make sure to [README](example/console-simple/README.md) beforehand.
 
 ## Compatibility
 
