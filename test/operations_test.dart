@@ -2,6 +2,7 @@ import 'package:test/test.dart';
 import 'package:mockito/mockito.dart';
 
 import 'package:typesense/src/operations.dart';
+import 'package:typesense/typesense.dart';
 
 import 'test_utils.mocks.dart';
 
@@ -44,12 +45,14 @@ void main() {
     test('clearCache() calls ApiCall.post()', () async {
       when(mock.post('/operations/cache/clear'))
           .thenAnswer((realInvocation) => Future.value({"success": true}));
-      expect(await operations.clearCache(), equals({"success": true}));
+      expect(
+          await operations.clearCache(), equals(SuccessStatus(success: true)));
     });
     test('compactDb() calls ApiCall.post()', () async {
       when(mock.post('/operations/db/compact'))
           .thenAnswer((realInvocation) => Future.value({"success": true}));
-      expect(await operations.compactDb(), equals({"success": true}));
+      expect(
+          await operations.compactDb(), equals(SuccessStatus(success: true)));
     });
     test('initLeaderElection() calls ApiCall.post()', () async {
       when(

@@ -38,16 +38,18 @@ class Operations {
   }
 
   /// Clears the cached responses of search requests sent with `use_cache`.
-  Future<Map<String, dynamic>> clearCache() async {
-    return await _apiCall.post('$resourcepath/cache/clear');
+  Future<SuccessStatus> clearCache() async {
+    return SuccessStatus.fromJson(
+        await _apiCall.post('$resourcepath/cache/clear'));
   }
 
   /// Compacts the on-disk database.
   ///
   /// This can reduce disk use and read latency after many writes. It does not
   /// block the database, but is best run off-peak.
-  Future<Map<String, dynamic>> compactDb() async {
-    return await _apiCall.post('$resourcepath/db/compact');
+  Future<SuccessStatus> compactDb() async {
+    return SuccessStatus.fromJson(
+        await _apiCall.post('$resourcepath/db/compact'));
   }
 
   /// Start logging the requests which take more than [threshold] duration to

@@ -26,10 +26,10 @@ void main() {
   });
 
   test('clearCache() succeeds', () async {
-    expect(await client.operations.clearCache(), equals({'success': true}));
+    expect((await client.operations.clearCache()).success, isTrue);
   });
 
   test('compactDb() succeeds', () async {
-    expect(await client.operations.compactDb(), equals({'success': true}));
+    expect((await client.operations.compactDb()).success, isTrue);
   });
 }

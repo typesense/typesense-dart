@@ -315,6 +315,7 @@ final reads = [
   Read(StemmingDictionarySchema.fromJson,
       schema: SpecSchema.StemmingDictionary),
   Read(SchemaChangeStatus.fromJson, schema: SpecSchema.SchemaChangeStatus),
+  Read(SuccessStatus.fromJson, schema: SpecSchema.SuccessStatus),
   Read(StemmingDictionariesRetrieveSchema.fromJson,
       response: Op.listStemmingDictionaries),
   // Nested objects their parent models copy before parsing.
@@ -347,8 +348,9 @@ const Set<Op> untypedResponses = {
   Op.getAliases, Op.upsertAlias, Op.getAlias, Op.deleteAlias,
   // Cluster
   Op.debug, Op.health, Op.retrieveMetrics, Op.retrieveAPIStats,
-  Op.takeSnapshot, Op.vote, Op.toggleSlowRequestLog, Op.clearCache,
-  Op.compactDb,
+  // takeSnapshot, vote and toggleSlowRequestLog still return a plain Map, but
+  // their spec response is SuccessStatus, which clearCache() and compactDb()
+  // parse, so the read check covers it. Switching them is a breaking change.
   // Presets
   Op.retrieveAllPresets, Op.retrievePreset, Op.upsertPreset, Op.deletePreset,
 };
