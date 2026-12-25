@@ -71,6 +71,19 @@ void main() {
     expect(results['hits'], hasLength(2));
   });
 
+  test('search() uses server defaults for empty lists', () async {
+    final results = await client.collection(collectionName).documents.search({
+      'q': 'Star',
+      'query_by': 'company_name',
+      'prefix': <bool>[],
+      'infix': <String>[],
+      'num_typos': <int>[],
+    });
+
+    expect(results['found'], 1);
+    expect(results['hits'][0]['document']['id'], '1');
+  });
+
   test('search and updateByFilter require every filter_by clause', () async {
     final documents = client.collection(collectionName).documents;
     final filters = ['num_employees:>1000', 'num_employees:<2000'];

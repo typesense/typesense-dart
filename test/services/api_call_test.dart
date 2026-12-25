@@ -201,6 +201,18 @@ void main() {
       expect(apiCall.decode(json.encode(companyCollection)),
           equals(companyCollection));
     });
+    test('omits empty iterables but preserves explicit empty values', () {
+      final config = ConfigurationFactory.withNearestNode();
+      final apiCall = ApiCall(config, NodePool(config), requestCache);
+      final uri = apiCall.getRequestUri(NearestNode, '/endpoint', queryParams: {
+        'q': '',
+        'prefix': <bool>[],
+        'filter_by': ['price:>10'].where((_) => false),
+        'include_fields': [''],
+      });
+
+      expect(uri.queryParameters, {'q': '', 'include_fields': ''});
+    });
     test('has a requestUri method', () {
       final config = ConfigurationFactory.withNearestNode(),
           nodePool = NodePool(config);
@@ -407,6 +419,16 @@ void main() {
           nodePool = NodePool(config);
 
       apiCall = ApiCall(config, nodePool, RequestCache(cacheTTL));
+    });
+    test('empty iterables share a cache entry with omitted parameters',
+        () async {
+      final first = await apiCall.get('/cache/test',
+          queryParams: {'q': '*', 'filter_by': <String>[]},
+          shouldCacheResult: true);
+      final second = await apiCall.get('/cache/test',
+          queryParams: {'q': '*'}, shouldCacheResult: true);
+
+      expect(second, first);
     });
     for (final method in ['get', 'getList', 'post']) {
       test('$method caches the full serialized iterable', () async {

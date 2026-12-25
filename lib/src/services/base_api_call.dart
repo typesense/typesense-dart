@@ -111,13 +111,19 @@ abstract class BaseApiCall<R> {
       Map<String, dynamic>? params) {
     if (params == null) return const {};
     if (params is Map<String, String?>) return params;
-    return params.map((key, value) => MapEntry(
-        key,
-        switch (value) {
-          Iterable() => value.join(key == 'filter_by' ? '&&' : ','),
-          num() || bool() => '$value',
-          _ => value as String?,
-        }));
+    final normalized = <String, String?>{};
+    for (final MapEntry(:key, :value) in params.entries) {
+      if (value is Iterable) {
+        // Evaluate lazy iterables once. Like Uri, omit empty iterables.
+        final items = value is List ? value : value.toList(growable: false);
+        if (items.isEmpty) continue;
+        normalized[key] = items.join(key == 'filter_by' ? '&&' : ',');
+      } else {
+        normalized[key] =
+            value is num || value is bool ? '$value' : value as String?;
+      }
+    }
+    return normalized;
   }
 
   /// Constructs the final [Uri] by combining the [Node.uri] with [endpoint] and
