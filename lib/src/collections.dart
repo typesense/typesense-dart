@@ -11,14 +11,15 @@ class Collections {
       : _apicall = apicall,
         _collectionsApiCall = collectionsApiCall;
 
-  /// Returns [Schema] of all your collections. The collections are returned
-  /// sorted by creation date, with the most recent collections appearing first.
+  /// Returns all collection schemas, newest first by default.
+  ///
+  /// Use [limit] and [offset] to page through collections. When either is
+  /// greater than zero, the server does not guarantee newest-first ordering.
   ///
   /// [excludeFields] leaves those schema properties out of each collection,
   /// for example `['fields']` to list only names and counts. `name` cannot be
   /// excluded, because a [Schema] needs it; excluding `num_documents` reads as
-  /// a [Schema.documentCount] of 0. [limit] and [offset] page through the
-  /// collections; by default all are returned.
+  /// a [Schema.documentCount] of 0.
   ///
   /// Throws [ArgumentError] if [excludeFields] contains `name`.
   Future<List<Schema>> retrieve({
