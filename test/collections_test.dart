@@ -21,6 +21,36 @@ void main() {
     test('has a resourcepath', () {
       expect(Collections.resourcepath, equals('/collections'));
     });
+    test('retrieve() rejects excluding name before sending', () async {
+      for (final fields in [
+        ['fields', 'name'],
+        ['fields,name'],
+        ['metadata', 'fields, name ,num_documents'],
+      ]) {
+        await expectLater(
+          collections.retrieve(excludeFields: fields),
+          throwsArgumentError,
+          reason: 'excludeFields: $fields',
+        );
+      }
+      verifyZeroInteractions(mockCollectionsApiCall);
+    });
+    test('retrieve() sends exclude_fields, limit and offset', () async {
+      when(mockCollectionsApiCall.get('/collections', queryParams: {
+        'exclude_fields': ['fields', 'metadata'],
+        'limit': 10,
+        'offset': 20,
+      })).thenAnswer((realInvocation) => Future.value([
+            {'name': 'companies', 'num_documents': 1250},
+          ]));
+
+      final schemas = await collections.retrieve(
+        excludeFields: ['fields', 'metadata'],
+        limit: 10,
+        offset: 20,
+      );
+      expect(schemas.single.name, equals('companies'));
+    });
     test('retrieve() calls CollectionsApiCall.get()', () async {
       final schemaList = [
         {
@@ -72,6 +102,34 @@ void main() {
       expect(schemas[1].defaultSortingField,
           equals(Field('from_year', type: Type.int32)));
     });
+    for (final copy in [false, true]) {
+      test('create() clones with copyDocuments set to $copy', () async {
+        when(mockApiCall.post(
+          '/collections',
+          queryParams: {
+            'src_name': 'companies',
+            if (copy) 'copy_documents': true,
+          },
+          bodyParameters: {'name': 'clone'},
+        )).thenAnswer((_) async => {'name': 'clone'});
+
+        final result = await collections.create(
+          Schema('clone', {}),
+          srcName: 'companies',
+          copyDocuments: copy,
+        );
+        expect(result.name, 'clone');
+      });
+    }
+
+    test('create() rejects copying documents without a source', () async {
+      await expectLater(
+        collections.create(Schema('clone', {}), copyDocuments: true),
+        throwsArgumentError,
+      );
+      verifyZeroInteractions(mockApiCall);
+    });
+
     test('create() calls ApiCall.post()', () async {
       when(mockApiCall.post(
         '/collections',

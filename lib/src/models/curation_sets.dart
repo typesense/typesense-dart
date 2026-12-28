@@ -211,10 +211,12 @@ class CurationObjectSchema {
 
 class CurationSetUpsertSchema {
   final List<CurationObjectSchema> items;
+  final String? description;
 
-  CurationSetUpsertSchema({required this.items});
+  CurationSetUpsertSchema({required this.items, this.description});
 
   Map<String, dynamic> toJson() => {
+        if (description != null) 'description': description,
         'items': items.map((e) => e.toJson()).toList(),
       };
 }
@@ -222,15 +224,18 @@ class CurationSetUpsertSchema {
 class CurationSetSchema {
   final String? name;
   final List<CurationObjectSchema> items;
+  final String? description;
 
   CurationSetSchema({
     this.name,
     required this.items,
+    this.description,
   });
 
   factory CurationSetSchema.fromJson(Map<String, dynamic> json) =>
       CurationSetSchema(
         name: json['name'] as String?,
+        description: json['description'] as String?,
         items: (json['items'] as List? ?? [])
             .map((item) => CurationObjectSchema.fromJson(
                 Map<String, dynamic>.from(item as Map)))
@@ -241,15 +246,18 @@ class CurationSetSchema {
 class CurationSetsListEntrySchema {
   final String name;
   final List<CurationObjectSchema> items;
+  final String? description;
 
   CurationSetsListEntrySchema({
     required this.name,
     required this.items,
+    this.description,
   });
 
   factory CurationSetsListEntrySchema.fromJson(Map<String, dynamic> json) =>
       CurationSetsListEntrySchema(
         name: json['name'] as String,
+        description: json['description'] as String?,
         items: (json['items'] as List? ?? [])
             .map((item) => CurationObjectSchema.fromJson(
                 Map<String, dynamic>.from(item as Map)))

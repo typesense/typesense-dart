@@ -52,6 +52,15 @@ class Documents {
         queryParams: {...?options, "action": "update"});
   }
 
+  /// Emplaces a [document]: creates it when its id is new, and otherwise
+  /// updates it with the fields given, like [update].
+  Future<Map<String, dynamic>> emplace(Map<String, dynamic> document,
+      {Map<String, dynamic>? options}) async {
+    return await _apicall.post(_endPoint,
+        bodyParameters: document,
+        queryParams: {...?options, "action": "emplace"});
+  }
+
   /// Updates every document that matches the `filter_by` in [queryParameters]
   /// with the fields in [document].
   ///
@@ -64,7 +73,7 @@ class Documents {
 
   /// Deletes all the documents the match the [queryParameters].
   Future<Map<String, dynamic>> delete(
-      Map<String, String> queryParameters) async {
+      Map<String, dynamic> queryParameters) async {
     return await _apicall.delete(_endPoint, queryParams: queryParameters);
   }
 
@@ -112,12 +121,31 @@ class Documents {
 
   /// Returns the documents belonging to a collection in JSONL format.
   ///
-  /// If [queryParams] is specified, only documents matching the criteria would
-  /// be returned.
-  Future<String> exportJSONL({Map<String, dynamic>? queryParams}) async {
+  /// Use [queryParams] to filter documents or select fields. [batchSize]
+  /// sets the number of documents per server response chunk (default 100)
+  /// and takes precedence over `batch_size` in [queryParams].
+  ///
+  /// Throws [ArgumentError] if the effective batch size isn't a positive integer.
+  Future<String> exportJSONL({
+    Map<String, dynamic>? queryParams,
+    int? batchSize,
+  }) async {
+    final size = batchSize ?? queryParams?['batch_size'];
+    if (size != null) {
+      final parsed = size is int ? size : int.tryParse('$size', radix: 10);
+      if (parsed == null || parsed <= 0) {
+        throw ArgumentError.value(
+            size,
+            batchSize == null ? 'batch_size' : 'batchSize',
+            'must be a positive integer');
+      }
+    }
+
     return await _documentApiCall.get(
       '$_endPoint/export',
-      queryParams: queryParams,
+      queryParams: batchSize == null
+          ? queryParams
+          : {...?queryParams, 'batch_size': batchSize},
     );
   }
 

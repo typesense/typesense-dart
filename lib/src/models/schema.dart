@@ -33,9 +33,33 @@ abstract class BaseSchema {
     return map;
   }
 
+  /// The schema as [toMap] sends it, with credentials such as embedding API
+  /// keys and private keys replaced by `***`, so it is safe to log.
   @override
-  String toString() => toMap().toString();
+  String toString() => _redactCredentials(toMap()).toString();
 }
+
+/// Keys whose values are credentials, left out of string representations.
+const _credentialKeys = {
+  'api_key',
+  'access_token',
+  'refresh_token',
+  'client_secret',
+  'private_key',
+};
+
+/// A copy of [value] with the value of every [_credentialKeys] key, at any
+/// depth, replaced by `***`.
+Object? _redactCredentials(Object? value) => switch (value) {
+      Map() => {
+          for (final MapEntry(:key, value: inner) in value.entries)
+            key: _credentialKeys.contains(key) && inner != null
+                ? '***'
+                : _redactCredentials(inner),
+        },
+      List() => [for (final item in value) _redactCredentials(item)],
+      _ => value,
+    };
 
 class Schema extends BaseSchema {
   /// [name] of the collection.
@@ -64,6 +88,9 @@ class Schema extends BaseSchema {
   /// List of characters to use as token separators at the collection level.
   final List<String>? tokenSeparators;
 
+  /// Model used to transcribe voice queries for this collection.
+  final VoiceQueryModel? voiceQueryModel;
+
   Schema(
     this.name,
     super.fields, {
@@ -74,6 +101,7 @@ class Schema extends BaseSchema {
     this.numMemoryShards,
     this.symbolsToIndex,
     this.tokenSeparators,
+    this.voiceQueryModel,
     super.curationSets,
     super.synonymSets,
     super.metadata,
@@ -110,6 +138,10 @@ class Schema extends BaseSchema {
       numMemoryShards: map['num_memory_shards'],
       symbolsToIndex: (map['symbols_to_index'] as List?)?.cast<String>(),
       tokenSeparators: (map['token_separators'] as List?)?.cast<String>(),
+      voiceQueryModel: map['voice_query_model'] == null
+          ? null
+          : VoiceQueryModel.fromJson(
+              map['voice_query_model'] as Map<String, dynamic>),
       curationSets: (map['curation_sets'] as List?)?.cast<String>().toSet(),
       synonymSets: (map['synonym_sets'] as List?)?.cast<String>().toSet(),
       metadata: (map['metadata'] as Map?)?.cast<String, String>(),
@@ -141,8 +173,49 @@ class Schema extends BaseSchema {
     if (tokenSeparators != null) {
       map['token_separators'] = tokenSeparators;
     }
+    if (voiceQueryModel != null) {
+      map['voice_query_model'] = voiceQueryModel!.toJson();
+    }
     return map;
   }
+}
+
+/// Progress of a schema change running on a collection.
+///
+/// The spec makes every field optional, so each may be null.
+final class SchemaChangeStatus {
+  /// Name of the collection being changed.
+  final String? collection;
+
+  /// Number of documents validated so far.
+  final int? validatedDocs;
+
+  /// Number of documents altered so far.
+  final int? alteredDocs;
+
+  SchemaChangeStatus({this.collection, this.validatedDocs, this.alteredDocs});
+
+  factory SchemaChangeStatus.fromJson(Map<String, dynamic> json) =>
+      SchemaChangeStatus(
+        collection: json['collection'] as String?,
+        validatedDocs: json['validated_docs'] as int?,
+        alteredDocs: json['altered_docs'] as int?,
+      );
+}
+
+/// Model used to transcribe voice queries.
+final class VoiceQueryModel {
+  /// For example `ts/whisper/base.en`.
+  final String? modelName;
+
+  VoiceQueryModel({this.modelName});
+
+  factory VoiceQueryModel.fromJson(Map<String, dynamic> json) =>
+      VoiceQueryModel(modelName: json['model_name'] as String?);
+
+  Map<String, dynamic> toJson() => {
+        if (modelName != null) 'model_name': modelName,
+      };
 }
 
 class UpdateSchema extends BaseSchema {
@@ -169,9 +242,6 @@ class UpdateSchema extends BaseSchema {
     final map = super.toMap();
     return map;
   }
-
-  @override
-  String toString() => toMap().toString();
 }
 
 ArgumentError _defaultSortingFieldNotInSchema(String name) =>

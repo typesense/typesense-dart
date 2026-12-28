@@ -158,7 +158,8 @@ void main() {
 
   group('request bodies', () {
     for (final op in spec.operations) {
-      final call = calls[_ops[op.id]];
+      final id = _ops[op.id];
+      final call = bodyCalls[id] ?? calls[id];
       final schema = op.requestSchema;
       if (call == null || schema == null) continue;
 

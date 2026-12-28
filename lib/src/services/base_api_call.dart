@@ -105,10 +105,33 @@ abstract class BaseApiCall<R> {
   /// [responseBody] decoder specific to the sub-class.
   R decode(String responseBody);
 
+  /// Use the same wire values for cache keys and requests. Lazy iterables
+  /// can truncate their string representation, so join them in full.
+  static Map<String, String?> normalizeQueryParams(
+      Map<String, dynamic>? params) {
+    if (params == null) return const {};
+    if (params is Map<String, String?>) return params;
+    final normalized = <String, String?>{};
+    for (final MapEntry(:key, :value) in params.entries) {
+      if (value is Iterable) {
+        // Evaluate lazy iterables once. Like Uri, omit empty iterables.
+        final items = value is List ? value : value.toList(growable: false);
+        if (items.isEmpty) continue;
+        normalized[key] = items.join(key == 'filter_by' ? '&&' : ',');
+      } else {
+        normalized[key] =
+            value is num || value is bool ? '$value' : value as String?;
+      }
+    }
+    return normalized;
+  }
+
   /// Constructs the final [Uri] by combining the [Node.uri] with [endpoint] and
   /// [queryParams].
   ///
-  /// Number and bool values in [queryParams] are sent as strings.
+  /// Numbers and booleans are sent as strings. Typesense combines repeated
+  /// `filter_by` clauses with `&&`, so we join them the same way. Other lists
+  /// use commas, for example `query_by=title,description`.
   Uri getRequestUri(
     Node node,
     String endpoint, {
@@ -121,8 +144,7 @@ abstract class BaseApiCall<R> {
         path: '${node.path}$endpoint',
         queryParameters: {
           ..._defaultQueryParameters,
-          ...?queryParams?.map((key, value) =>
-              MapEntry(key, value is num || value is bool ? '$value' : value)),
+          ...normalizeQueryParams(queryParams),
         },
       );
 

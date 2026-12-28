@@ -53,10 +53,12 @@ void main() {
         );
 
     expect(upserted, isA<SynonymSetCreateSchema>());
+    expect(upserted.name, setName);
     expect(upserted.items.any((item) => item.id == itemId), isTrue);
 
     final retrieved = await client.synonymSet(setName).retrieve();
     expect(retrieved, isA<SynonymSetRetrieveSchema>());
+    expect(retrieved.name, setName);
     expect(retrieved.items.any((item) => item.id == itemId), isTrue);
   });
 

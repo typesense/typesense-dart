@@ -1,4 +1,4 @@
-# Source: https://github.com/typesense/typesense-api-spec/blob/480337707cd9caf7cba0c13e97242af84ab52d3e/openapi.yml
+# Source: https://github.com/typesense/typesense-api-spec/blob/c5348a8b79e0fd011959d03d4a333a15d31df769/openapi.yml
 openapi: 3.0.3
 info:
   title: Typesense API
@@ -1000,6 +1000,12 @@ paths:
               exclude_fields:
                 description: List of fields from the document to exclude in the search result
                 type: string
+              batch_size:
+                description:
+                  Number of documents the server reads and sends per chunk of the response.
+                  A larger value speeds up the export, but the server holds each chunk in
+                  memory. The default is 100.
+                type: integer
 
       responses:
         '200':

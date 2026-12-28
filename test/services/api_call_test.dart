@@ -201,6 +201,18 @@ void main() {
       expect(apiCall.decode(json.encode(companyCollection)),
           equals(companyCollection));
     });
+    test('omits empty iterables but preserves explicit empty values', () {
+      final config = ConfigurationFactory.withNearestNode();
+      final apiCall = ApiCall(config, NodePool(config), requestCache);
+      final uri = apiCall.getRequestUri(NearestNode, '/endpoint', queryParams: {
+        'q': '',
+        'prefix': <bool>[],
+        'filter_by': ['price:>10'].where((_) => false),
+        'include_fields': [''],
+      });
+
+      expect(uri.queryParameters, {'q': '', 'include_fields': ''});
+    });
     test('has a requestUri method', () {
       final config = ConfigurationFactory.withNearestNode(),
           nodePool = NodePool(config);
@@ -221,6 +233,21 @@ void main() {
           ).toString(),
           equals(
               'http://$host:$nearestServerPort$pathToService/endpoint?truncate=true&batch_size=100&q=x'));
+      expect(
+          ApiCall(config, nodePool, requestCache).getRequestUri(
+            NearestNode,
+            '/endpoint',
+            queryParams: {
+              'query_by': ['title', 'description'],
+              'query_by_weights': [2, 1],
+              'filter_by': ['price:>10', 'price:<20'],
+            },
+          ).queryParameters,
+          equals({
+            'query_by': 'title,description',
+            'query_by_weights': '2,1',
+            'filter_by': 'price:>10&&price:<20',
+          }));
     });
   });
 
@@ -393,6 +420,49 @@ void main() {
 
       apiCall = ApiCall(config, nodePool, RequestCache(cacheTTL));
     });
+    test('empty iterables share a cache entry with omitted parameters',
+        () async {
+      final first = await apiCall.get('/cache/test',
+          queryParams: {'q': '*', 'filter_by': <String>[]},
+          shouldCacheResult: true);
+      final second = await apiCall.get('/cache/test',
+          queryParams: {'q': '*'}, shouldCacheResult: true);
+
+      expect(second, first);
+    });
+    for (final method in ['get', 'getList', 'post']) {
+      test('$method caches the full serialized iterable', () async {
+        final sent = <String>[];
+        final client = MockClient((request) async {
+          sent.add(request.url.queryParameters['include_fields']!);
+          return http.Response(method == 'getList' ? '[]' : '{}', 200);
+        });
+        const ttl = Duration(minutes: 1);
+        final config = ConfigurationFactory.withoutNearestNode(
+          mockClient: client,
+          cachedSearchResultsTTL: ttl,
+        );
+        final api = ApiCall(config, NodePool(config), RequestCache(ttl));
+        final request = switch (method) {
+          'get' => api.get,
+          'getList' => api.getList,
+          _ => api.post,
+        };
+        Iterable<String> fields(String middle) =>
+            Iterable.generate(50, (i) => i == 25 ? middle : 'field_$i');
+
+        for (final value in [fields('cost'), fields('price')]) {
+          await request('/cache/test',
+              queryParams: {'include_fields': value}, shouldCacheResult: true);
+        }
+        expect(sent, [fields('cost').join(','), fields('price').join(',')]);
+        await request('/cache/test',
+            queryParams: {'include_fields': fields('price').join(',')},
+            shouldCacheResult: true);
+        expect(sent, hasLength(2));
+      });
+    }
+
     test(
         'get requests if shouldCacheResult is true and Configuration.cachedSearchResultsTTL is set',
         () async {

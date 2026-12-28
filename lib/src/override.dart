@@ -2,6 +2,7 @@ import 'collections.dart';
 import 'overrides.dart';
 import 'services/api_call.dart';
 
+@Deprecated('Removed in Typesense Server v30. Use Client.curationSets.')
 class Override {
   final String _collectionName, _overrideId;
   final ApiCall _apiCall;

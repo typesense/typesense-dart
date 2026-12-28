@@ -30,27 +30,20 @@ class ApiCall extends BaseApiCall<Map<String, dynamic>> {
     Map<String, dynamic>? queryParams,
     bool shouldCacheResult = false,
   }) {
-    if (shouldCacheResult && config.cachedSearchResultsTTL != Duration.zero) {
-      // SplayTreeMap ensures order of the parameters is maintained so
-      // cache key won't differ because of different ordering of
-      // parameters.
-      final queryParamsSplay =
-          queryParams == null ? null : SplayTreeMap.from(queryParams);
-
-      return _requestCache.cache(
-        '$endpoint${queryParamsSplay ?? ''}',
-        send,
-        (node) => node.client!.get(
-          getRequestUri(node, endpoint, queryParams: queryParams),
+    final params = BaseApiCall.normalizeQueryParams(queryParams);
+    Future<http.Response> request(Node node) => node.client!.get(
+          getRequestUri(node, endpoint, queryParams: params),
           headers: defaultHeaders,
-        ),
+        );
+
+    if (shouldCacheResult && config.cachedSearchResultsTTL != Duration.zero) {
+      return _requestCache.cache(
+        jsonEncode(['GET', endpoint, SplayTreeMap.of(params)]),
+        send,
+        request,
       );
-    } else {
-      return send((node) => node.client!.get(
-            getRequestUri(node, endpoint, queryParams: queryParams),
-            headers: defaultHeaders,
-          ));
     }
+    return send(request);
   }
 
   /// Sends an HTTP GET request that expects a JSON array response.
@@ -60,24 +53,20 @@ class ApiCall extends BaseApiCall<Map<String, dynamic>> {
     Map<String, dynamic>? queryParams,
     bool shouldCacheResult = false,
   }) {
-    if (shouldCacheResult && config.cachedSearchResultsTTL != Duration.zero) {
-      final queryParamsSplay =
-          queryParams == null ? null : SplayTreeMap.from(queryParams);
-
-      return _requestCache.cacheList(
-        '$endpoint${queryParamsSplay ?? ''}',
-        sendList,
-        (node) => node.client!.get(
-          getRequestUri(node, endpoint, queryParams: queryParams),
+    final params = BaseApiCall.normalizeQueryParams(queryParams);
+    Future<http.Response> request(Node node) => node.client!.get(
+          getRequestUri(node, endpoint, queryParams: params),
           headers: defaultHeaders,
-        ),
+        );
+
+    if (shouldCacheResult && config.cachedSearchResultsTTL != Duration.zero) {
+      return _requestCache.cacheList(
+        jsonEncode(['GET', endpoint, SplayTreeMap.of(params)]),
+        sendList,
+        request,
       );
-    } else {
-      return sendList((node) => node.client!.get(
-            getRequestUri(node, endpoint, queryParams: queryParams),
-            headers: defaultHeaders,
-          ));
     }
+    return sendList(request);
   }
 
   /// Sends an HTTP DELETE request to the URL constructed using the [Node.uri],
@@ -115,23 +104,22 @@ class ApiCall extends BaseApiCall<Map<String, dynamic>> {
     final headers = {...defaultHeaders, ...?additionalHeaders};
     final encodedBody = json.encode(bodyParameters);
 
+    final params = BaseApiCall.normalizeQueryParams(queryParams);
     Future<http.Response> request(Node node) => node.client!.post(
-          getRequestUri(node, endpoint, queryParams: queryParams),
+          getRequestUri(node, endpoint, queryParams: params),
           headers: headers,
           body: encodedBody,
         );
 
     if (shouldCacheResult && config.cachedSearchResultsTTL != Duration.zero) {
-      // SplayTreeMap ensures order of the parameters is maintained so the cache
-      // key won't differ because of different ordering of parameters.
-      final queryParamsSplay =
-          queryParams == null ? null : SplayTreeMap.from(queryParams);
-      final additionalHeadersSplay = additionalHeaders == null
-          ? null
-          : SplayTreeMap.from(additionalHeaders);
-
       return _requestCache.cache(
-        '$endpoint${queryParamsSplay ?? ''}${additionalHeadersSplay ?? ''}$encodedBody',
+        jsonEncode([
+          'POST',
+          endpoint,
+          SplayTreeMap.of(params),
+          SplayTreeMap.of(additionalHeaders ?? const <String, String>{}),
+          encodedBody
+        ]),
         send,
         request,
       );
@@ -204,8 +192,11 @@ class ApiCall extends BaseApiCall<Map<String, dynamic>> {
       ? {}
       : json.decode(responseBody) as Map<String, dynamic>;
 
-  List<dynamic> decodeList(String responseBody) =>
-      responseBody.isEmpty ? [] : json.decode(responseBody) as List<dynamic>;
+  /// Decodes a JSON array. An empty body or `null`, which some endpoints send
+  /// for an empty list, decodes to `[]`.
+  List<dynamic> decodeList(String responseBody) => responseBody.isEmpty
+      ? []
+      : (json.decode(responseBody) as List<dynamic>?) ?? [];
 
   Future<List<dynamic>> sendList(
       Future<http.Response> Function(Node) request) async {

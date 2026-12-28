@@ -1,3 +1,20 @@
+# 0.6.1
+
+* Collections support cloning with optional document copying, pagination, field exclusions and compaction on delete.
+* Added `documents.emplace()`, export batch sizing, field selection on document retrieval and `ignoreNotFound` on delete.
+* Added `operations.getSchemaChanges()`, `clearCache()` and `compactDb()`.
+* Schemas support embeddings, vector index settings, asynchronous references, cascade deletes and voice queries. Schema strings now mask credentials.
+* Added `url` and `serviceAccount` to natural language search models.
+* Added optional curation set descriptions and exposed synonym set names on upsert and retrieval.
+* Fixed list query encoding and cache keys. Empty lists are omitted. `filter_by` clauses use `&&`, and other lists use commas.
+* `documents.delete()` and `multiSearch.perform()` now accept `Map<String, dynamic>` query parameters.
+* Fixed web builds, field equality and hashing, and handling of null list responses.
+
+## Migration
+
+* Collection-level overrides and synonyms are deprecated. Use `Client.curationSets` and `Client.synonymSets` on Typesense v30+.
+* Update custom implementations for new methods, parameters and model getters. Regenerate Mockito mocks with `dart run build_runner build`.
+
 # 0.6.0
 
 * Added support for Synonym Sets (v30.0+)

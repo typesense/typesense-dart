@@ -46,6 +46,19 @@ void main() {
           .thenAnswer((realInvocation) => Future.value(document));
       expect(await documents.upsert(document), equals(document));
     });
+    test("emplace() calls ApiCall.post()", () async {
+      final document = {'id': '124', 'country': 'USA'};
+      when(mockApiCall.post("/collections/companies/documents",
+              bodyParameters: document,
+              queryParams: {"dirty_values": "drop", "action": "emplace"}))
+          .thenAnswer((realInvocation) => Future.value(document));
+      expect(
+          await documents.emplace(document, options: {
+            "dirty_values": "drop",
+            "action": "create",
+          }),
+          equals(document));
+    });
     test("update() calls ApiCall.post()", () async {
       final document = {
         'company_name': 'Stark Industries',
@@ -129,6 +142,42 @@ void main() {
       )).thenAnswer((realInvocation) => Future.value(result));
       expect(await documents.importJSONL(documentJsonl), equals(result));
     });
+    test('exportJSONL() rejects non-positive batch sizes before sending',
+        () async {
+      for (final size in [0, -1]) {
+        await expectLater(
+          documents.exportJSONL(
+            queryParams: {'filter_by': 'num_employees:>100', 'batch_size': 10},
+            batchSize: size,
+          ),
+          throwsArgumentError,
+        );
+      }
+      verifyZeroInteractions(mockDocumentsApiCall);
+    });
+
+    test('exportJSONL() validates batch_size in queryParams', () async {
+      for (final size in [0, '0', -1, '-1']) {
+        await expectLater(
+          documents.exportJSONL(queryParams: {'batch_size': size}),
+          throwsArgumentError,
+        );
+      }
+      verifyZeroInteractions(mockDocumentsApiCall);
+    });
+
+    test('exportJSONL() overrides batch_size without changing filters',
+        () async {
+      const params = {'filter_by': 'num_employees:>100', 'batch_size': 0};
+      when(mockDocumentsApiCall.get(
+        '/collections/companies/documents/export',
+        queryParams: {'filter_by': 'num_employees:>100', 'batch_size': 50},
+      )).thenAnswer((_) async => '{}');
+
+      expect(await documents.exportJSONL(queryParams: params, batchSize: 50),
+          '{}');
+    });
+
     test("exportJsonlDocuments() calls DocumentsApiCall.get()", () async {
       final documentJsonl = '''
 {"id": "124", "company_name": "Stark Industries", "num_employees": 5215, "country": "US"}
