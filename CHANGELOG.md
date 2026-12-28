@@ -1,21 +1,19 @@
 # 0.6.1
 
-* Added optional curation set descriptions and exposed synonym set names on upsert and retrieval.
-* Custom implementations of `CurationSetUpsertSchema`, `CurationSetSchema` and `CurationSetsListEntrySchema` must provide a `String? description` getter. Implementations of `SynonymSetCreateSchema` and `SynonymSetRetrieveSchema` must provide a `String? name` getter.
-* Added `embed`, `vecDist`, `hnswParams`, `asyncReference` and `cascadeDelete` to `Field`, and `voiceQueryModel` to `Schema`. These keys are no longer dropped when a schema is read.
+* Collections support cloning with optional document copying, pagination, field exclusions and compaction on delete.
+* Added `documents.emplace()`, export batch sizing, field selection on document retrieval and `ignoreNotFound` on delete.
+* Added `operations.getSchemaChanges()`, `clearCache()` and `compactDb()`.
+* Schemas support embeddings, vector index settings, asynchronous references, cascade deletes and voice queries. Schema strings now mask credentials.
 * Added `url` and `serviceAccount` to natural language search models.
-* `Schema.toString()` and `UpdateSchema.toString()` replace credentials, such as embedding API keys and service account private keys, with `***`. `toMap()` still sends them.
-* Added `srcName` and `copyDocuments` to `collections.create()` for cloning a collection with or without its documents. Documents are copied only when `copyDocuments` is true.
-* Added `batchSize` to `documents.exportJSONL()` to control the number of documents per response chunk.
-* Added optional parameters: `excludeFields`, `limit` and `offset` on `collections.retrieve()`, `compactStore` on `collection().delete()`, `includeFields` and `excludeFields` on `document().retrieve()`, and `ignoreNotFound` on `document().delete()`.
-* Added `operations.getSchemaChanges()`, `operations.clearCache()` and `operations.compactDb()`. `clearCache()` and `compactDb()` return a typed `SuccessStatus`.
-* Added `documents.emplace()`.
-* List query parameters now use commas, so `query_by: ['title', 'description']` works. Lists of `filter_by` clauses use `&&` to preserve the server's behavior for repeated filters.
-* `documents.delete()` and `multiSearch.perform()` now accept `Map<String, dynamic>` query params.
-* Fixed `UpdateField` equality, which ignored most properties, and `Field` hashing, which put equal fields with `tokenSeparators` or `symbolsToIndex` into a set twice.
-* Fixed web builds: the client no longer imports `dart:io`. The runtime deprecation warning that `Synonym` and `Synonyms` wrote to stderr is removed; the `@Deprecated` annotations replace it.
-* If you implement `Collection`, `Collections`, `Document`, `Documents`, `Operations` or `MultiSearch`, update your method signatures and add the new methods listed above. Regenerate Mockito mocks with `dart run build_runner build`.
-* Deprecated `Collection.overrides`, `override()`, `synonyms` and `synonym()`. Typesense Server v30 removed these endpoints. Use `Client.curationSets` and `Client.synonymSets`.
+* Added optional curation set descriptions and exposed synonym set names on upsert and retrieval.
+* Fixed list query encoding and cache keys. Empty lists are omitted. `filter_by` clauses use `&&`, and other lists use commas.
+* `documents.delete()` and `multiSearch.perform()` now accept `Map<String, dynamic>` query parameters.
+* Fixed web builds, field equality and hashing, and handling of null list responses.
+
+## Migration
+
+* Collection-level overrides and synonyms are deprecated. Use `Client.curationSets` and `Client.synonymSets` on Typesense v30+.
+* Update custom implementations for new methods, parameters and model getters. Regenerate Mockito mocks with `dart run build_runner build`.
 
 # 0.6.0
 
