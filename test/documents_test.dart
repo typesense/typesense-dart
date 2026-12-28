@@ -142,9 +142,33 @@ void main() {
       )).thenAnswer((realInvocation) => Future.value(result));
       expect(await documents.importJSONL(documentJsonl), equals(result));
     });
+    test('exportJSONL() rejects non-positive batch sizes before sending',
+        () async {
+      for (final size in [0, -1]) {
+        await expectLater(
+          documents.exportJSONL(
+            queryParams: {'filter_by': 'num_employees:>100', 'batch_size': 10},
+            batchSize: size,
+          ),
+          throwsArgumentError,
+        );
+      }
+      verifyZeroInteractions(mockDocumentsApiCall);
+    });
+
+    test('exportJSONL() validates batch_size in queryParams', () async {
+      for (final size in [0, '0', -1, '-1']) {
+        await expectLater(
+          documents.exportJSONL(queryParams: {'batch_size': size}),
+          throwsArgumentError,
+        );
+      }
+      verifyZeroInteractions(mockDocumentsApiCall);
+    });
+
     test('exportJSONL() overrides batch_size without changing filters',
         () async {
-      const params = {'filter_by': 'num_employees:>100', 'batch_size': 10};
+      const params = {'filter_by': 'num_employees:>100', 'batch_size': 0};
       when(mockDocumentsApiCall.get(
         '/collections/companies/documents/export',
         queryParams: {'filter_by': 'num_employees:>100', 'batch_size': 50},

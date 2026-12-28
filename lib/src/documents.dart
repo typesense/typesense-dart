@@ -124,10 +124,23 @@ class Documents {
   /// Use [queryParams] to filter documents or select fields. [batchSize]
   /// sets the number of documents per server response chunk (default 100)
   /// and takes precedence over `batch_size` in [queryParams].
+  ///
+  /// Throws [ArgumentError] if the effective batch size isn't a positive integer.
   Future<String> exportJSONL({
     Map<String, dynamic>? queryParams,
     int? batchSize,
   }) async {
+    final size = batchSize ?? queryParams?['batch_size'];
+    if (size != null) {
+      final parsed = size is int ? size : int.tryParse('$size', radix: 10);
+      if (parsed == null || parsed <= 0) {
+        throw ArgumentError.value(
+            size,
+            batchSize == null ? 'batch_size' : 'batchSize',
+            'must be a positive integer');
+      }
+    }
+
     return await _documentApiCall.get(
       '$_endPoint/export',
       queryParams: batchSize == null
